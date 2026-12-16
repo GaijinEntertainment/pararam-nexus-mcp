@@ -39,7 +39,7 @@ This MCP server uses the `pararamio-aio` library to provide asynchronous access 
 - **upload_file_to_chat**: Upload files to a chat (from path or base64 content)
 - **get_post_attachments**: List all attachments in a post
 - **download_post_attachment**: Download attachments (to disk or as ImageContent)
-  - 1MB size limit for downloads
+  - 50MB size limit for downloads
   - Supported formats for direct display: images (JPEG, PNG, GIF, WEBP), documents (PDF, DOCX, DOC, TXT, RTF, ODT, HTML, EPUB), spreadsheets (XLSX, XLS, CSV), data (JSON, XML)
   - Returns ImageContent for supported types (displays natively in Claude Desktop/Code)
   - For unsupported types, requires output_path to save to disk

@@ -385,8 +385,8 @@ Download a specific attachment from a post.
 - `output_path` (str, optional): Absolute path where to save the file. If None, supported files returned as ImageContent, others as base64 JSON
 
 **Size Limit:**
-- Maximum file size: 1MB (1,048,576 bytes)
-- Files larger than 1MB will return an error
+- Maximum file size: 50MB (52,428,800 bytes)
+- Files larger than 50MB will return an error
 
 **Returns:**
 
@@ -428,9 +428,9 @@ JSON string with error message:
 {
   "success": false,
   "error": "File size exceeds limit",
-  "file_size": 2097152,
-  "max_size": 1048576,
-  "message": "File size (2097152 bytes) exceeds 1MB limit"
+  "file_size": 57671680,
+  "max_size": 52428800,
+  "message": "File size (57671680 bytes) exceeds 50MB limit"
 }
 ```
 

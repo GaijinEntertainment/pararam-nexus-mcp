@@ -1319,11 +1319,11 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
                     mime_type='',
                 )
 
-            # Check file size limit (1MB = 1048576 bytes)
-            max_size = 1048576  # 1MB
+            # Check file size limit
+            max_size = 50 * 1024 * 1024  # 50MB
             if target_file.size > max_size:
                 return DownloadAttachmentErrorResponse(
-                    message=f"File '{target_file.name}' size ({target_file.size} bytes) exceeds 1MB limit",
+                    message=f"File '{target_file.name}' size ({target_file.size} bytes) exceeds 50MB limit",
                     success=False,
                     error='File size exceeds limit',
                     chat_id=chat_id,
