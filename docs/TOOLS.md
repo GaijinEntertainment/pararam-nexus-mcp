@@ -369,6 +369,7 @@ Download a specific attachment from a post.
 
 **Behavior:**
 - If `output_path` is provided: saves file to disk and returns JSON with status
+- On macOS and Windows, files saved to disk are marked as internet downloads where supported. If writing the mark fails, the result reports it and the file remains saved.
 - If `output_path` is None and file type is supported: returns `ImageContent` for direct display in Claude Desktop/Code
 - If `output_path` is None and file type is not supported: returns JSON with base64 content
 
@@ -385,8 +386,9 @@ Download a specific attachment from a post.
 - `output_path` (str, optional): Absolute path where to save the file. If None, supported files returned as ImageContent, others as base64 JSON
 
 **Size Limit:**
-- Maximum file size: 1MB (1,048,576 bytes)
-- Files larger than 1MB will return an error
+- Default maximum file size: 1 MiB (1,048,576 bytes).
+- Set `PARARAM_MAX_ATTACHMENT_SIZE_MB` to a positive integer in MiB to change the limit for both disk and inline downloads.
+- For large attachments, specify `output_path` to save the file locally.
 
 **Returns:**
 
@@ -430,7 +432,7 @@ JSON string with error message:
   "error": "File size exceeds limit",
   "file_size": 2097152,
   "max_size": 1048576,
-  "message": "File size (2097152 bytes) exceeds 1MB limit"
+  "message": "File 'qa.log' size (2097152 bytes) exceeds 1MB limit"
 }
 ```
 

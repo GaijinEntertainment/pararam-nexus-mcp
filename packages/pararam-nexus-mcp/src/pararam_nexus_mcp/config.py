@@ -64,6 +64,7 @@ class Config(BaseSettings):
     )
 
     # MCP server settings
+    pararam_max_attachment_size_mb: int = Field(default=1, ge=1, description='Attachment download limit in MiB')
     mcp_server_name: str = Field(default='pararam-nexus-mcp', description='MCP server name')
     mcp_server_instructions: str = Field(
         default=(

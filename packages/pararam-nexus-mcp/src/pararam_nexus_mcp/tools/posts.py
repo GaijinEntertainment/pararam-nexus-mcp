@@ -1,9 +1,13 @@
 """Post-related tools for Pararam.io."""
 
+import asyncio
 import base64
 import logging
 import re
+import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 import httpx
@@ -17,6 +21,7 @@ from pararamio_aio.exceptions import (
 )
 
 from pararam_nexus_mcp.client import get_client
+from pararam_nexus_mcp.config import config
 from pararam_nexus_mcp.helpers import error_response, success_response
 from pararam_nexus_mcp.models import (
     BuildConversationThreadPayload,
@@ -39,6 +44,19 @@ from pararam_nexus_mcp.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _mark_internet_download(file_path: Path) -> None:
+    if sys.platform == 'darwin':
+        quarantine = f'0081;{int(time.time()):x};Pararam Nexus MCP;'
+        subprocess.run(
+            ['/usr/bin/xattr', '-w', 'com.apple.quarantine', quarantine, str(file_path)],
+            check=True,
+            capture_output=True,
+            timeout=5,
+        )
+    elif sys.platform == 'win32':
+        Path(f'{file_path}:Zone.Identifier').write_bytes(b'[ZoneTransfer]\r\nZoneId=3\r\n')
 
 
 def get_post_type(post) -> str:  # type: ignore[no-untyped-def]
@@ -1319,11 +1337,11 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
                     mime_type='',
                 )
 
-            # Check file size limit (1MB = 1048576 bytes)
-            max_size = 1048576  # 1MB
+            max_size_mb = config.pararam_max_attachment_size_mb
+            max_size = max_size_mb * 1024 * 1024
             if target_file.size > max_size:
                 return DownloadAttachmentErrorResponse(
-                    message=f"File '{target_file.name}' size ({target_file.size} bytes) exceeds 1MB limit",
+                    message=f"File '{target_file.name}' size ({target_file.size} bytes) exceeds {max_size_mb}MB limit",
                     success=False,
                     error='File size exceeds limit',
                     chat_id=chat_id,
@@ -1341,9 +1359,14 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
 
             # If output_path provided, save to disk
             if output_path:
-                file_path = Path(output_path)
-                file_path.write_bytes(file_data)
-                message_text = f"Downloaded '{target_file.name}' ({target_file.size} bytes) to {file_path.absolute()}"
+                file_path = Path(output_path).absolute()
+                await asyncio.to_thread(file_path.write_bytes, file_data)
+                message_text = f"Downloaded '{target_file.name}' ({target_file.size} bytes) to {file_path}"
+                try:
+                    await asyncio.to_thread(_mark_internet_download, file_path)
+                except (OSError, subprocess.SubprocessError) as e:
+                    logger.warning('Could not mark attachment as an internet download: %s', e)
+                    message_text += '. Could not mark the file as an internet download.'
                 return DownloadAttachmentResponse(
                     message=message_text,
                     success=True,
@@ -1353,7 +1376,7 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
                     filename=target_file.name,
                     size=target_file.size,
                     downloaded_size=len(file_data),
-                    saved_to=str(file_path.absolute()),
+                    saved_to=str(file_path),
                 )
 
             # If no output_path, return ImageContent for supported file types

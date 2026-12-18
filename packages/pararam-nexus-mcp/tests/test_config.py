@@ -1,11 +1,32 @@
-"""Tests for cookie-storage configuration."""
+"""Tests for application configuration."""
 
 import os
 from pathlib import Path
 
 import platformdirs
+import pytest
+from pydantic import ValidationError
 
 from pararam_nexus_mcp.config import Config, _default_cookie_file
+
+
+@pytest.mark.parametrize(('value', 'expected'), [(None, 1), ('50', 50)])
+def test_attachment_download_limit(monkeypatch: pytest.MonkeyPatch, value: str | None, expected: int) -> None:
+    """Keep the original default and accept an explicit override."""
+    if value is None:
+        monkeypatch.delenv('PARARAM_MAX_ATTACHMENT_SIZE_MB', raising=False)
+    else:
+        monkeypatch.setenv('PARARAM_MAX_ATTACHMENT_SIZE_MB', value)
+
+    assert Config(_env_file=None).pararam_max_attachment_size_mb == expected
+
+
+def test_attachment_download_limit_must_be_positive(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject a limit that would disable all non-empty downloads."""
+    monkeypatch.setenv('PARARAM_MAX_ATTACHMENT_SIZE_MB', '0')
+
+    with pytest.raises(ValidationError, match='pararam_max_attachment_size_mb'):
+        Config(_env_file=None)
 
 
 def test_default_cookie_file_is_in_user_data_dir() -> None:
