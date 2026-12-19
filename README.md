@@ -16,8 +16,8 @@ This MCP server uses the `pararamio-aio` library to provide asynchronous access 
 ## Features
 
 - Asynchronous API client for pararam.io
-- Two-factor authentication support (TOTP)
-- Session persistence with cookie storage
+- Browser OAuth with persisted sessions and automatic token refresh
+- Optional password sign-in with two-factor authentication (TOTP)
 - Comprehensive chat and message management
 - File attachment handling (upload and download)
 - URL-based message retrieval
@@ -95,46 +95,62 @@ send_message(
 
 ### Quick Install with uvx (Recommended)
 
-Use the published PyPI package by default:
+Sign in once in your browser, then start the published MCP server.
 
 ```bash
+uvx pararam-nexus-mcp login
 uvx pararam-nexus-mcp
 ```
 
 For unreleased development snapshots, you can run directly from GitHub:
 
 ```bash
-uvx --from git+https://github.com/ivolnistov/pararam-nexus-mcp pararam-nexus-mcp
+uvx --from git+https://github.com/GaijinEntertainment/pararam-nexus-mcp pararam-nexus-mcp login
+uvx --from git+https://github.com/GaijinEntertainment/pararam-nexus-mcp pararam-nexus-mcp
 ```
 
 For local development, clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/ivolnistov/pararam-nexus-mcp.git ~/.mcp/pararam-nexus-mcp
+git clone https://github.com/GaijinEntertainment/pararam-nexus-mcp.git ~/.mcp/pararam-nexus-mcp
 cd ~/.mcp/pararam-nexus-mcp
 uv sync
+uv run pararam-nexus-mcp login
 ```
 
 ### Docker Installation
 
-Pull from [Docker Hub](https://hub.docker.com/r/ivolnistov/pararam-nexus-mcp):
+On macOS or Linux, sign in on the Docker host. If you already signed in, reuse
+the directory containing your `oauth.sqlite3` database.
 
 ```bash
-docker pull ivolnistov/pararam-nexus-mcp:latest
+# macOS
+pararam_oauth_dir="$HOME/Library/Application Support/pararam-nexus-mcp"
+# On Linux use this path instead
+# pararam_oauth_dir="${XDG_DATA_HOME:-$HOME/.local/share}/pararam-nexus-mcp"
+
+# First sign-in only
+PARARAM_OAUTH_FILE="$pararam_oauth_dir/oauth.sqlite3" uvx pararam-nexus-mcp login
 ```
 
-Or from GitHub Container Registry:
+Start the container with your user ID and a writable mount of the OAuth directory.
+The server saves refreshed tokens there.
 
 ```bash
-docker pull ghcr.io/ivolnistov/pararam-nexus-mcp:latest
+docker run -i --rm --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$pararam_oauth_dir,target=/oauth" \
+  -e PARARAM_OAUTH_FILE=/oauth/oauth.sqlite3 \
+  ivolnistov/pararam-nexus-mcp:latest
 ```
+
+The image is also available as `ghcr.io/gaijinentertainment/pararam-nexus-mcp:latest`.
 
 ### Development Installation
 
 For local development:
 
 ```bash
-git clone https://github.com/ivolnistov/pararam-nexus-mcp.git
+git clone https://github.com/GaijinEntertainment/pararam-nexus-mcp.git
 cd pararam-nexus-mcp
 uv sync --dev
 ```
@@ -177,20 +193,9 @@ Sign in with `uvx pararam-nexus-mcp login`, then add the server:
 
 ```bash
 claude mcp add pararam-nexus -- uvx pararam-nexus-mcp
-
-# Using Docker with password authentication
-claude mcp add pararam-nexus \
-  --env PARARAM_LOGIN=myuser@example.com \
-  --env PARARAM_PASSWORD=mySecurePassword123 \
-  --env PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP \
-  -- docker run -i --rm -e PARARAM_AUTH_MODE=full \
-  -e PARARAM_LOGIN -e PARARAM_PASSWORD -e PARARAM_2FA_KEY \
-  ivolnistov/pararam-nexus-mcp:latest
 ```
 
 ### Claude Desktop
-
-#### Option 1: Using uvx (Recommended)
 
 1. Run `uvx pararam-nexus-mcp login`.
 2. Open Claude Desktop preferences and navigate to the MCP section.
@@ -203,40 +208,6 @@ claude mcp add pararam-nexus \
     "pararam-nexus": {
       "command": "uvx",
       "args": ["pararam-nexus-mcp"]
-    }
-  }
-}
-```
-
-#### Option 2: Using Docker
-
-First, create a volume for session persistence:
-```bash
-docker volume create pararam-mcp-data
-```
-
-Then add to `claude_desktop_config.json`:
-```json
-{
-  "mcpServers": {
-    "pararam-nexus": {
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "-v",
-        "pararam-mcp-data:/app/.cookies",
-        "-e",
-        "PARARAM_AUTH_MODE=full",
-        "-e",
-        "PARARAM_LOGIN=myuser@example.com",
-        "-e",
-        "PARARAM_PASSWORD=mySecurePassword123",
-        "-e",
-        "PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP",
-        "ivolnistov/pararam-nexus-mcp:latest"
-      ]
     }
   }
 }
@@ -257,63 +228,17 @@ Run `uvx pararam-nexus-mcp login` and add the server to `.cursor/mcp.json`.
 }
 ```
 
-Or using Docker (with session persistence):
-
-First, create a volume:
-```bash
-docker volume create pararam-mcp-data
-```
-
-Then add to `.cursor/mcp.json`:
-```json
-{
-  "mcpServers": {
-    "pararam-nexus": {
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "-v",
-        "pararam-mcp-data:/app/.cookies",
-        "-e",
-        "PARARAM_AUTH_MODE=full",
-        "-e",
-        "PARARAM_LOGIN=myuser@example.com",
-        "-e",
-        "PARARAM_PASSWORD=mySecurePassword123",
-        "-e",
-        "PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP",
-        "ivolnistov/pararam-nexus-mcp:latest"
-      ]
-    }
-  }
-}
-```
-
 ### Other MCP-Compatible Clients
 
-For any MCP-compatible client that supports stdio transport:
+For any client that supports stdio, including the harnesses in Paseo, run
+`uvx pararam-nexus-mcp login` once. Configure `uvx` as the command and
+`pararam-nexus-mcp` as its argument. Use the same user account for sign-in and
+for running the MCP server so it can find the saved grant.
 
-**Using uvx:**
-```bash
-uvx pararam-nexus-mcp
-```
-
-**Using Docker (with session persistence):**
-```bash
-# Create volume for cookies
-docker volume create pararam-mcp-data
-
-# Run with volume mounted
-docker run -i --rm \
-  -v pararam-mcp-data:/app/.cookies \
-  -e PARARAM_AUTH_MODE=full \
-  -e PARARAM_LOGIN=myuser@example.com \
-  -e PARARAM_PASSWORD=mySecurePassword123 \
-  -e PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP \
-  ivolnistov/pararam-nexus-mcp:latest
-```
+For containers, configure the [Docker launch command](#docker-installation) as
+the stdio command. In JSON, pass `docker` as `command` and its arguments as an array.
+Replace the shell substitutions with your numeric UID and GID and the absolute
+host path to the OAuth directory.
 
 **Environment variables:**
 - `PARARAM_AUTH_MODE`: `oauth` (default) or `full` for password sign-in
@@ -328,6 +253,8 @@ in the MCP client's environment. With the variable unset, the server exposes all
 tools. An empty value exposes zero tools. Unknown names cause a startup configuration error.
 
 ## Usage
+
+Start the server after the one-time browser sign-in described above.
 
 ### If installed with uvx:
 

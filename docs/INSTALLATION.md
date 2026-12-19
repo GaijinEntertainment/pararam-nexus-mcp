@@ -4,7 +4,7 @@ Complete guide for installing and configuring Pararam Nexus MCP.
 
 ## Prerequisites
 
-- Python 3.11 or higher
+- Python 3.14 or higher
 - [uv](https://github.com/astral-sh/uv) package manager
 - A pararam.io account with API access
 
@@ -22,34 +22,17 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-### 2. Choose Authentication Mode
-
-The server selects an authentication mode from your environment.
-
-#### OAuth mode (default)
+### 2. Sign in with OAuth
 
 Authorize the server in your browser. The server saves the grant in your per-user
 data directory.
 
 ```bash
 uvx pararam-nexus-mcp login
-uvx pararam-nexus-mcp
 ```
 
 For a custom database, set `PARARAM_OAUTH_FILE` to the same absolute path for both
 commands. The database and its directory must be writable for token refresh.
-
-#### Full mode: login + password (+ optional 2FA)
-
-Select full mode to sign in with a password and persist cookies between runs.
-
-```bash
-PARARAM_AUTH_MODE=full \
-PARARAM_LOGIN=your_email@example.com \
-PARARAM_PASSWORD=your_password \
-PARARAM_2FA_KEY=your_2fa_key \
-uvx pararam-nexus-mcp
-```
 
 ### 3. Verify Package Startup
 
@@ -61,34 +44,7 @@ uvx pararam-nexus-mcp
 
 Press Ctrl-C to stop the server.
 
-For an existing password configuration, select full mode in the client's environment.
-
-```env
-# Required in full mode: your pararam.io credentials
-PARARAM_AUTH_MODE=full
-PARARAM_LOGIN=your_email@example.com
-PARARAM_PASSWORD=your_password
-
-# Optional: Two-factor authentication key
-PARARAM_2FA_KEY=your_2fa_secret_key
-```
-
-Common options:
-
-```env
-# DEBUG=true
-```
-
-#### Getting Your 2FA Key
-
-If you have two-factor authentication enabled on pararam.io:
-
-1. Go to your account settings
-2. Navigate to Security settings
-3. Find your TOTP secret key
-4. Copy the secret key (not the QR code) to `PARARAM_2FA_KEY`
-
-**Note:** The 2FA key is the secret used to generate the 6-digit codes, not the codes themselves.
+For container-based clients, follow the [Docker OAuth setup](../README.md#docker-installation).
 
 ## Configuring Claude Desktop
 
@@ -106,7 +62,7 @@ The configuration file is located at:
 
 Edit the configuration file and add the Pararam Nexus MCP server:
 
-For OAuth mode, run `uvx pararam-nexus-mcp login` first and configure the server as follows.
+Complete the browser sign-in first, then configure the stdio server.
 
 ```json
 {
@@ -114,25 +70,6 @@ For OAuth mode, run `uvx pararam-nexus-mcp login` first and configure the server
     "pararam-nexus": {
       "command": "uvx",
       "args": ["pararam-nexus-mcp"]
-    }
-  }
-}
-```
-
-Full mode:
-
-```json
-{
-  "mcpServers": {
-    "pararam-nexus": {
-      "command": "uvx",
-      "args": ["pararam-nexus-mcp"],
-      "env": {
-        "PARARAM_AUTH_MODE": "full",
-        "PARARAM_LOGIN": "your_email@example.com",
-        "PARARAM_PASSWORD": "your_password",
-        "PARARAM_2FA_KEY": "your_2fa_key"
-      }
     }
   }
 }
@@ -174,7 +111,31 @@ In both modes, `PARARAM_ENABLED_TOOLS=get_chat,get_chat_messages` exposes only
 those two tools. An empty value exposes zero tools. An unknown name causes a
 startup configuration error.
 
-### Cookie Storage
+### OAuth Session Storage
+
+Browser sign-in writes `oauth.sqlite3` to the per-user data directory. Launch
+the MCP client as the same user. Set `PARARAM_OAUTH_FILE` in both environments
+if the client should use a different absolute database path.
+
+```text
+Linux:   ~/.local/share/pararam-nexus-mcp/oauth.sqlite3
+macOS:   ~/Library/Application Support/pararam-nexus-mcp/oauth.sqlite3
+Windows: %LOCALAPPDATA%\pararam-nexus-mcp\oauth.sqlite3
+```
+
+### Password Sign-In (Full Mode)
+
+If you use password sign-in, set these variables in the MCP client's environment.
+
+```env
+PARARAM_AUTH_MODE=full
+PARARAM_LOGIN=your_email@example.com
+PARARAM_PASSWORD=your_password
+# PARARAM_2FA_KEY=your_totp_secret_key
+```
+
+For two-factor authentication, use the TOTP secret from your Pararam security
+settings as `PARARAM_2FA_KEY`.
 
 In full mode, the MCP server automatically manages authentication sessions using a cookie file
 stored in the per-user data directory:
@@ -272,16 +233,13 @@ In debug mode, you'll see:
 
 ## Troubleshooting
 
-### Authentication Fails
+### OAuth Sign-In Fails
 
-**Problem:** Server fails to authenticate with pararam.io
-
-**Solutions:**
-1. Verify your credentials in `.env` are correct
-2. If you have 2FA enabled, ensure `PARARAM_2FA_KEY` is set correctly
-3. In full mode, remove the per-user `cookies.json` or the file at `PARARAM_COOKIE_FILE` to force re-authentication.
-4. For an expired or rejected OAuth grant, run `pararam-nexus-mcp login` again. For a corrupt OAuth database, point `PARARAM_OAUTH_FILE` to a new file in both the login and server environments, then sign in.
-5. Enable debug mode to see detailed authentication logs
+1. Run `uvx pararam-nexus-mcp login` as the same user who runs the MCP client.
+2. With a custom `PARARAM_OAUTH_FILE`, use the same path for sign-in and for the
+   client. Ensure the database and its directory are writable.
+3. If the grant expires or is rejected, sign in again. For a corrupt database,
+   set `PARARAM_OAUTH_FILE` to a new path in both environments and sign in.
 
 ### Module Not Found Errors
 
@@ -291,7 +249,7 @@ In debug mode, you'll see:
 1. For normal usage, run the package with `uvx pararam-nexus-mcp`
 2. For local development, ensure dependencies are installed: `uv sync`
 3. For local development commands, use `uv run`
-4. Check Python version: `python --version` (must be 3.11+)
+4. Check Python version: `python --version` (must be 3.14+)
 
 ### Claude Desktop Can't Find MCP Server
 
@@ -299,7 +257,7 @@ In debug mode, you'll see:
 
 **Solutions:**
 1. Verify `claude_desktop_config.json` uses `"command": "uvx"` and `"args": ["pararam-nexus-mcp"]`
-2. Ensure environment variables are set in the config file
+2. Confirm browser sign-in finished on the same user account as Claude Desktop
 3. Check Claude Desktop logs for errors:
    - macOS: `~/Library/Logs/Claude/mcp*.log`
    - Windows: `%APPDATA%\Claude\logs\mcp*.log`
@@ -315,14 +273,12 @@ In debug mode, you'll see:
 3. Check if you're behind a proxy (may need proxy configuration)
 4. Try with debug mode enabled to see detailed error messages
 
-### Cookie Expiration
+### Password Sign-In Fails
 
-**Problem:** Session expires frequently
-
-**Solutions:**
-1. The server automatically re-authenticates when sessions expire
-2. If problems persist, remove the per-user `cookies.json` or the file at `PARARAM_COOKIE_FILE` and restart
-3. Check if pararam.io has rate limiting or session policies
+1. Confirm the client sets `PARARAM_AUTH_MODE=full` and the password credentials.
+2. If the account uses 2FA, verify its `PARARAM_2FA_KEY`.
+3. If the saved password session is stale, remove the per-user `cookies.json` or
+   the file at `PARARAM_COOKIE_FILE` and restart the MCP client.
 
 ## Uninstallation
 
