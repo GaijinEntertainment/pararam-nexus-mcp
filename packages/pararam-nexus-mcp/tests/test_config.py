@@ -5,9 +5,11 @@ from pathlib import Path
 
 import platformdirs
 import pytest
+from pararamio_aio import OAuthTokens, PararamioRequestError
 from pydantic import ValidationError
 
 from pararam_nexus_mcp.config import Config, _default_cookie_file
+from pararam_nexus_mcp.oauth import save_oauth_tokens
 
 
 @pytest.mark.parametrize(('value', 'expected'), [(None, 1), ('50', 50)])
@@ -27,6 +29,55 @@ def test_attachment_download_limit_must_be_positive(monkeypatch: pytest.MonkeyPa
 
     with pytest.raises(ValidationError, match='pararam_max_attachment_size_mb'):
         Config(_env_file=None)
+
+
+@pytest.mark.parametrize('auth_mode', [None, '', 'oauth'])
+def test_oauth_uses_saved_grant_even_with_legacy_credentials(tmp_path: Path, auth_mode: str | None) -> None:
+    path = tmp_path / 'oauth.sqlite3'
+    config = Config(
+        _env_file=None,
+        pararam_auth_mode=auth_mode,
+        pararam_login='user',
+        pararam_password='placeholder',
+        pararam_oauth_file=path,
+    )
+
+    assert config.mode == 'oauth'
+    with pytest.raises(ValueError, match='pararam-nexus-mcp login'):
+        config.validate_credentials()
+
+    path.touch()
+    with pytest.raises(ValueError, match='pararam-nexus-mcp login'):
+        config.validate_credentials()
+
+    save_oauth_tokens(path, OAuthTokens('ut-placeholder', 'refresh-placeholder', 0))
+    config.validate_credentials()
+
+
+def test_full_mode_selects_password_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('PARARAM_AUTH_MODE', 'full')
+    config = Config(_env_file=None, pararam_login='user', pararam_password='placeholder')
+
+    assert config.mode == 'full'
+    config.validate_credentials()
+
+
+def test_corrupt_oauth_database_reports_storage_error(tmp_path: Path) -> None:
+    path = tmp_path / 'oauth.sqlite3'
+    path.write_bytes(b'Not a SQLite database')
+    config = Config(_env_file=None, pararam_auth_mode='oauth', pararam_oauth_file=path)
+
+    with pytest.raises(PararamioRequestError, match='Could not read OAuth storage'):
+        config.validate_credentials()
+
+
+@pytest.mark.parametrize('auth_mode', ['password', 'limited'])
+def test_unsupported_auth_mode_reports_configuration_error(monkeypatch: pytest.MonkeyPatch, auth_mode: str) -> None:
+    monkeypatch.setenv('PARARAM_AUTH_MODE', auth_mode)
+    config = Config(_env_file=None)
+
+    with pytest.raises(ValueError, match='PARARAM_AUTH_MODE must be oauth or full'):
+        config.validate_credentials()
 
 
 def test_default_cookie_file_is_in_user_data_dir() -> None:

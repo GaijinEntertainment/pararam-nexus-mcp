@@ -371,7 +371,7 @@ Download a specific attachment from a post.
 - If `output_path` is provided: saves file to disk and returns JSON with status
 - On macOS and Windows, files saved to disk are marked as internet downloads where supported. If writing the mark fails, the result reports it and the file remains saved.
 - If `output_path` is None and file type is supported: returns `ImageContent` for direct display in Claude Desktop/Code
-- If `output_path` is None and file type is not supported: returns JSON with base64 content
+- If `output_path` is unset and the file type is unsupported, the response asks for an output path.
 
 **Supported File Types for Direct Display:**
 - **Images**: JPEG, PNG, GIF, WEBP
@@ -383,12 +383,14 @@ Download a specific attachment from a post.
 - `chat_id` (str): ID of the chat
 - `post_no` (str): Post number
 - `file_guid` (str): GUID of the file to download (from get_post_attachments)
-- `output_path` (str, optional): Absolute path where to save the file. If None, supported files returned as ImageContent, others as base64 JSON
+- `output_path` (str, optional): Absolute path where to save the file. With the path unset, supported files return as `ImageContent`.
 
 **Size Limit:**
 - Default maximum file size: 1 MiB (1,048,576 bytes).
 - Set `PARARAM_MAX_ATTACHMENT_SIZE_MB` to a positive integer in MiB to change the limit for both disk and inline downloads.
-- For large attachments, specify `output_path` to save the file locally.
+- When metadata omits the file size or reports zero, the tool checks the limit against the downloaded bytes.
+- If the downloaded size differs from a positive reported size, the tool returns `Attachment size mismatch`.
+- Both checks run before saving and preserve an existing file at `output_path` if validation fails.
 
 **Returns:**
 

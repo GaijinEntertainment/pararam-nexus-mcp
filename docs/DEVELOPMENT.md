@@ -40,13 +40,15 @@ This will automatically run linters and formatters on every commit.
 
 3. **Configure environment:**
 
-Create `.env` file with your credentials:
+Run `uv run pararam-nexus-mcp login` for the default OAuth mode. To use password
+authentication, add these settings to `.env`.
 
 ```env
+PARARAM_AUTH_MODE=full
 PARARAM_LOGIN=your_email@example.com
 PARARAM_PASSWORD=your_password
 PARARAM_2FA_KEY=your_2fa_key  # Optional
-MCP_DEBUG=true  # Enable debug mode for development
+# DEBUG=true  # Enable debug logging when launching through ./inspector.sh
 ```
 
 ### MCP Inspector
@@ -60,8 +62,8 @@ MCP Inspector is a development tool for testing and debugging MCP servers intera
 ```
 
 This will:
-1. Load environment variables from `.env`
-2. Start the MCP server
+1. Start the MCP server with variables from `.env`
+2. Connect MCP Inspector to the server
 3. Open MCP Inspector in your browser
 4. Allow you to test tools interactively
 
@@ -69,6 +71,12 @@ This will:
 
 ```bash
 npx @modelcontextprotocol/inspector uv run pararam-nexus-mcp
+```
+
+To forward `.env` values such as `DEBUG`, run the manual command with the env file.
+
+```bash
+npx @modelcontextprotocol/inspector uv run --env-file .env pararam-nexus-mcp
 ```
 
 ## Project Structure
@@ -352,10 +360,11 @@ Enable debug mode for detailed logging:
 
 ```bash
 # Via environment
-MCP_DEBUG=true uv run pararam-nexus-mcp
+DEBUG=true uv run pararam-nexus-mcp
 
 # Or in .env
-echo "MCP_DEBUG=true" >> .env
+echo "DEBUG=true" >> .env
+uv run --env-file .env pararam-nexus-mcp
 ```
 
 In debug mode you'll see:

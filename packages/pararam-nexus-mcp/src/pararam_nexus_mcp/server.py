@@ -3,40 +3,24 @@
 FastMCP-based Pararam Nexus MCP server implementation.
 """
 
+import argparse
 import asyncio
 import logging
 import os
+import sqlite3
 import sys
 
 from fastmcp import FastMCP
+from pararamio_aio import OAuthSession, PararamioAuthenticationError, PararamioRequestError
 
 from pararam_nexus_mcp.config import config
 from pararam_nexus_mcp.formatting import PARARAM_FORMATTING_GUIDE, PARARAM_FORMATTING_REFERENCE
+from pararam_nexus_mcp.oauth import save_oauth_tokens
 from pararam_nexus_mcp.tools.chats import register_chat_tools
 from pararam_nexus_mcp.tools.posts import register_post_tools
 from pararam_nexus_mcp.tools.users import register_user_tools
 
 logger = logging.getLogger(__name__)
-
-# Tool names available in limited (X-UserToken) mode. Everything else is
-# stripped after registration. See README "Modes" section for rationale.
-LIMITED_MODE_TOOLS: frozenset[str] = frozenset(
-    {
-        # Chat operations
-        'get_chat',
-        'create_private_chat',
-        'create_group_chat',
-        'create_thread_chat',
-        # Post operations
-        'get_chat_messages',
-        'get_message_from_url',
-        'get_reply_thread',
-        'get_replies_to_post',
-        'send_message',
-        'edit_post',
-        'delete_post',
-    }
-)
 
 # Initialize FastMCP server
 mcp = FastMCP(
@@ -57,24 +41,51 @@ def pararam_message_formatting() -> str:
     return PARARAM_FORMATTING_REFERENCE
 
 
-async def _prune_to_limited_tools(server: FastMCP[None]) -> list[str]:
-    """In limited mode, drop every registered tool not in the allow-list.
+async def _prune_tools(server: FastMCP[None], enabled_tools: frozenset[str]) -> None:
+    """Keep only the selected tools in the registry."""
+    registered = {tool.name for tool in await server.list_tools()}
+    unknown = enabled_tools - registered
+    if unknown:
+        names = ', '.join(sorted(unknown))
+        raise ValueError(f'PARARAM_ENABLED_TOOLS contains unknown tools: {names}')
 
-    Returns the sorted list of tool names that remain registered.
-    """
-    tools = await server.list_tools()
-    for tool in tools:
-        if tool.name not in LIMITED_MODE_TOOLS:
-            server.local_provider.remove_tool(tool.name)
-    remaining = await server.list_tools()
-    return sorted(t.name for t in remaining)
+    for name in registered - enabled_tools:
+        server.local_provider.remove_tool(name)
+
+
+def _login() -> None:
+    try:
+        session = OAuthSession.login()
+        save_oauth_tokens(config.pararam_oauth_file, session.tokens)
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
+    except sqlite3.Error as exc:
+        code = getattr(exc, 'sqlite_errorcode', 0) & 0xFF
+        if code in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}:
+            raise SystemExit(
+                'OAuth storage is corrupt. Set PARARAM_OAUTH_FILE to a new path in both environments '
+                'and run pararam-nexus-mcp login again.'
+            ) from None
+        raise SystemExit(f'Pararam OAuth sign-in failed: {exc!s}') from None
+    except (OSError, PararamioAuthenticationError, PararamioRequestError) as exc:
+        raise SystemExit(f'Pararam OAuth sign-in failed: {exc!s}') from None
+    print('OAuth session saved.', file=sys.stderr)
 
 
 def main() -> None:
     """Main entry point for the Pararam Nexus MCP server."""
+    parser = argparse.ArgumentParser(description='Run the Pararam MCP server or sign in with OAuth.')
+    parser.add_argument('command', nargs='?', choices=['login'], help='Sign in to Pararam using your browser')
+    args = parser.parse_args()
+    if args.command == 'login':
+        _login()
+        return
+
     try:
         # Validate configuration
         config.validate_credentials()
+        mode = config.mode
+        enabled_tools = config.enabled_tools
 
         # Set up logging (do this before the first logger.info call below)
         log_level = logging.DEBUG if os.getenv('DEBUG') else logging.INFO
@@ -83,33 +94,29 @@ def main() -> None:
             format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
         )
 
-        # Register tools. User tools are full-mode-only — they aren't part of
-        # the limited-mode spec, so skip the registration entirely to avoid
-        # building Python objects we'll just discard.
         register_post_tools(mcp)
         register_chat_tools(mcp)
-        if config.mode == 'full':
-            register_user_tools(mcp)
+        register_user_tools(mcp)
 
-        # In limited mode, prune to the allow-list. The prune runs once at
-        # startup on a throwaway event loop; mcp.run() spins its own.
-        if config.mode == 'limited':
-            remaining = asyncio.run(_prune_to_limited_tools(mcp))
+        if enabled_tools is not None:
+            asyncio.run(_prune_tools(mcp, enabled_tools))
             logger.info(
-                'Starting %s (limited mode, %d tools): %s',
+                'Starting %s (%s mode, %d tools): %s',
                 config.mcp_server_name,
-                len(remaining),
-                ', '.join(remaining),
+                mode,
+                len(enabled_tools),
+                ', '.join(sorted(enabled_tools)),
             )
         else:
             logger.info(
-                'Starting %s (full mode): '
+                'Starting %s (%s mode): '
                 'Posts: search_messages, get_chat_messages, send_message, '
                 'build_conversation_thread, upload_file_to_chat, get_message_from_url, '
                 'get_post_attachments, download_post_attachment | '
                 'Chats: search_chats | '
                 'Users: search_users, get_user_info, get_user_team_status',
                 config.mcp_server_name,
+                mode,
             )
 
         # Run the server - this blocks until interrupted
@@ -120,7 +127,7 @@ def main() -> None:
         # Clean exit on Ctrl-C without showing traceback
         print('\nShutting down...', file=sys.stderr)
         sys.exit(0)
-    except ValueError as e:
+    except (ValueError, PararamioRequestError) as e:
         # Configuration errors - show user-friendly message
         print(f'\n❌ Configuration Error:\n{e!s}', file=sys.stderr)
         print('\n💡 Tip: Check your .env file and ensure all required credentials are set.', file=sys.stderr)
