@@ -159,7 +159,8 @@ jobs:
           ### Installation
 
           ```bash
-          # MCP server (using uvx)
+          # MCP server with browser OAuth (using uvx)
+          uvx pararam-nexus-mcp login
           uvx pararam-nexus-mcp
 
           # Channel server (using uvx)
@@ -174,11 +175,17 @@ jobs:
           pip install pararam-nexus-channel
           ```
 
+          If you install the MCP server with `uv tool` or `pip`, run `pararam-nexus-mcp login`
+          before starting it for the first time.
+
           #### Docker (MCP server)
           ```bash
           docker pull ivolnistov/pararam-nexus-mcp:${{ needs.resolve.outputs.version_number }}
           docker pull ghcr.io/${{ github.repository }}:${{ needs.resolve.outputs.version_number }}
           ```
+
+          See the [Docker OAuth setup](https://github.com/${{ github.repository }}#docker-installation)
+          for mounting the session created on the host.
 
           ### What's Changed
           See the full changelog below.
