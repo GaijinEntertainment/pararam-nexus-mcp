@@ -1,5 +1,6 @@
 """Pararam.io client wrapper with authentication and cookie management."""
 
+import asyncio
 import contextlib
 import logging
 from typing import Any
@@ -8,6 +9,7 @@ from pararamio_aio import AsyncFileCookieManager, AsyncPararamio, PararamioExcep
 
 from pararam_nexus_mcp.auth import get_2fa_key
 from pararam_nexus_mcp.config import config
+from pararam_nexus_mcp.oauth import StoredOAuthSession
 
 logger = logging.getLogger(__name__)
 
@@ -29,10 +31,8 @@ class PararamClient:
         if self._initialized:
             return
         self._client: AsyncPararamio | None = None
-        # Cookie manager is only used in full mode; limited (token) mode never
-        # persists session data.
         self._cookie_manager: AsyncFileCookieManager | None = (
-            None if config.mode == 'limited' else AsyncFileCookieManager(str(config.prepare_cookie_storage()))
+            AsyncFileCookieManager(str(config.prepare_cookie_storage())) if config.mode == 'full' else None
         )
         self._initialized: bool = True
 
@@ -56,6 +56,9 @@ class PararamClient:
             # Token mode: AsyncPararamio sets the X-UserToken header itself and
             # never needs cookies, login, or 2FA.
             client_context = AsyncPararamio(user_token=config.pararam_user_token)
+        elif config.mode == 'oauth':
+            oauth_session = await asyncio.to_thread(StoredOAuthSession, config.pararam_oauth_file)
+            client_context = AsyncPararamio(oauth_session=oauth_session)
         else:
             tfa_key = get_2fa_key(config.pararam_2fa_key)
             client_context = AsyncPararamio(

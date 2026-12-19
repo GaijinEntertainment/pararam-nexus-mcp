@@ -141,7 +141,23 @@ uv sync --dev
 
 ## Configuration
 
-The server runs in one of two modes depending on which env vars are set.
+The server supports OAuth, password-based sign-in, and service tokens.
+
+### OAuth mode — browser sign-in
+
+Run `pararam-nexus-mcp login` and authorize access in the browser. The tool saves
+the OAuth session in your OS's per-user data directory. Then run the server with
+`PARARAM_AUTH_MODE=oauth` in your MCP client's environment. In this mode the server
+registers the full tool set and updates the saved tokens as they rotate.
+
+```sh
+uvx pararam-nexus-mcp login
+PARARAM_AUTH_MODE=oauth uvx pararam-nexus-mcp
+```
+
+For a separate session database, set `PARARAM_OAUTH_FILE` to the same absolute
+path for `login` and the MCP server. The server needs write access to the
+database and its directory to store refreshed tokens.
 
 ### Full mode — login + password (+ optional 2FA)
 
@@ -333,12 +349,15 @@ docker run -i --rm \
 ```
 
 **Environment variables:**
+- `PARARAM_AUTH_MODE=oauth`: Use the saved browser sign-in grant
+- `PARARAM_OAUTH_FILE` (optional): Override the per-user OAuth database path
 - `PARARAM_LOGIN` (full mode): Your pararam.io login
 - `PARARAM_PASSWORD` (full mode): Your pararam.io password
 - `PARARAM_2FA_KEY` (optional): Your 2FA secret key for TOTP authentication in full mode
 - `PARARAM_USER_TOKEN` (limited mode): Service token sent as `X-UserToken`
 
-Set either `PARARAM_LOGIN`/`PARARAM_PASSWORD` or `PARARAM_USER_TOKEN`, not both.
+OAuth takes priority when explicitly selected. With OAuth unset, configure
+`PARARAM_LOGIN` and `PARARAM_PASSWORD` together or use `PARARAM_USER_TOKEN`.
 
 ## Usage
 

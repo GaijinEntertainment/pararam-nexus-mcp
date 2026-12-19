@@ -1356,12 +1356,43 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
 
             # Download the file - returns bytes
             file_data = await post.download_file(target_file.name)
+            downloaded_size = len(file_data)
+            if target_file.size > 0 and downloaded_size != target_file.size:
+                return DownloadAttachmentErrorResponse(
+                    message=(
+                        f"Pararam returned {downloaded_size} bytes for '{target_file.name}'. "
+                        f'Expected {target_file.size} bytes.'
+                    ),
+                    success=False,
+                    error='Attachment size mismatch',
+                    chat_id=chat_id,
+                    post_no=post_no,
+                    file_guid=file_guid,
+                    filename=target_file.name,
+                    size=target_file.size,
+                    mime_type=target_file.mime_type,
+                )
+
+            if downloaded_size > max_size:
+                return DownloadAttachmentErrorResponse(
+                    message=f"File '{target_file.name}' size ({downloaded_size} bytes) exceeds {max_size_mb}MB limit",
+                    success=False,
+                    error='File size exceeds limit',
+                    chat_id=chat_id,
+                    post_no=post_no,
+                    file_guid=file_guid,
+                    filename=target_file.name,
+                    size=downloaded_size,
+                    mime_type=target_file.mime_type,
+                    file_size=downloaded_size,
+                    max_size=max_size,
+                )
 
             # If output_path provided, save to disk
             if output_path:
                 file_path = Path(output_path).absolute()
                 await asyncio.to_thread(file_path.write_bytes, file_data)
-                message_text = f"Downloaded '{target_file.name}' ({target_file.size} bytes) to {file_path}"
+                message_text = f"Downloaded '{target_file.name}' ({downloaded_size} bytes) to {file_path}"
                 try:
                     await asyncio.to_thread(_mark_internet_download, file_path)
                 except (OSError, subprocess.SubprocessError) as e:
@@ -1374,8 +1405,8 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
                     post_no=post_no,
                     file_guid=file_guid,
                     filename=target_file.name,
-                    size=target_file.size,
-                    downloaded_size=len(file_data),
+                    size=downloaded_size,
+                    downloaded_size=downloaded_size,
                     saved_to=str(file_path),
                 )
 

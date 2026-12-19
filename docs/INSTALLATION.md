@@ -24,8 +24,20 @@ powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 
 ### 2. Choose Authentication Mode
 
-The server starts in one of two modes depending on which environment variables
-you provide.
+The server selects an authentication mode from your environment.
+
+#### OAuth mode — browser sign-in
+
+Authorize the server in your browser and select OAuth in the MCP environment.
+OAuth registers all tools and saves the grant in your per-user data directory.
+
+```bash
+uvx pararam-nexus-mcp login
+PARARAM_AUTH_MODE=oauth uvx pararam-nexus-mcp
+```
+
+For a custom database, set `PARARAM_OAUTH_FILE` to the same absolute path for both
+commands. The database and its directory must be writable for token refresh.
 
 #### Full mode: login + password (+ optional 2FA)
 
@@ -83,7 +95,7 @@ uvx pararam-nexus-mcp
 
 Press Ctrl-C to stop the server.
 
-Use environment variables for credentials. Full mode:
+Use `PARARAM_AUTH_MODE=oauth` after browser sign-in. For full mode, use password credentials.
 
 ```env
 # Required in full mode: your pararam.io credentials
@@ -134,6 +146,22 @@ The configuration file is located at:
 ### 2. Add MCP Server Configuration
 
 Edit the configuration file and add the Pararam Nexus MCP server:
+
+For OAuth mode, run `uvx pararam-nexus-mcp login` first and configure the server as follows.
+
+```json
+{
+  "mcpServers": {
+    "pararam-nexus": {
+      "command": "uvx",
+      "args": ["pararam-nexus-mcp"],
+      "env": {
+        "PARARAM_AUTH_MODE": "oauth"
+      }
+    }
+  }
+}
+```
 
 Full mode:
 
@@ -189,6 +217,8 @@ All configuration is done through environment variables:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
+| `PARARAM_AUTH_MODE` | OAuth mode | - | Set to `oauth` after running `pararam-nexus-mcp login` |
+| `PARARAM_OAUTH_FILE` | No | `oauth.sqlite3` in the per-user data directory | Absolute path for the browser sign-in grant |
 | `PARARAM_LOGIN` | Full mode | - | Your pararam.io email/username |
 | `PARARAM_PASSWORD` | Full mode | - | Your pararam.io password |
 | `PARARAM_2FA_KEY` | No | - | TOTP secret key for 2FA in full mode |
@@ -196,7 +226,8 @@ All configuration is done through environment variables:
 | `MCP_DEBUG` | No | `false` | Enable debug logging |
 | `DEBUG` | No | `false` | Alternative debug flag |
 
-Set either `PARARAM_LOGIN`/`PARARAM_PASSWORD` or `PARARAM_USER_TOKEN`, not both.
+OAuth takes priority when explicitly selected. With OAuth unset, configure
+`PARARAM_LOGIN` and `PARARAM_PASSWORD` together or use `PARARAM_USER_TOKEN`.
 
 ### Cookie Storage
 
@@ -304,8 +335,9 @@ In debug mode, you'll see:
 **Solutions:**
 1. Verify your credentials in `.env` are correct
 2. If you have 2FA enabled, ensure `PARARAM_2FA_KEY` is set correctly
-3. Try deleting `~/.pararam_cookies.json` to force re-authentication
-4. Enable debug mode to see detailed authentication logs
+3. In full mode, remove the per-user `cookies.json` or the file at `PARARAM_COOKIE_FILE` to force re-authentication.
+4. For an expired or rejected OAuth grant, run `pararam-nexus-mcp login` again. For a corrupt OAuth database, point `PARARAM_OAUTH_FILE` to a new file in both the login and server environments, then sign in.
+5. Enable debug mode to see detailed authentication logs
 
 ### Module Not Found Errors
 
@@ -345,7 +377,7 @@ In debug mode, you'll see:
 
 **Solutions:**
 1. The server automatically re-authenticates when sessions expire
-2. If problems persist, delete `~/.pararam_cookies.json` and restart
+2. If problems persist, remove the per-user `cookies.json` or the file at `PARARAM_COOKIE_FILE` and restart
 3. Check if pararam.io has rate limiting or session policies
 
 ## Uninstallation
@@ -362,11 +394,11 @@ Edit `claude_desktop_config.json` and remove the `pararam-nexus` entry.
 rm -rf /path/to/pararam-nexus-mcp
 ```
 
-### 3. Delete Cookie Storage
+### 3. Remove saved sessions
 
-```bash
-rm ~/.pararam_cookies.json
-```
+Remove `cookies.json` or `oauth.sqlite3` from the Pararam Nexus MCP per-user
+data directory shown above. If you configured `PARARAM_COOKIE_FILE` or
+`PARARAM_OAUTH_FILE`, remove the file at that path.
 
 ## Next Steps
 

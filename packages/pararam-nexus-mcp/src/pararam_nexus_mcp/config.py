@@ -5,10 +5,13 @@ from pathlib import Path
 from typing import Literal
 
 import platformdirs
+from pararamio_aio import PararamioAuthenticationError
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-Mode = Literal['full', 'limited']
+from pararam_nexus_mcp.oauth import load_oauth_tokens
+
+Mode = Literal['full', 'limited', 'oauth']
 
 _APP_NAME = 'pararam-nexus-mcp'
 
@@ -26,15 +29,16 @@ def _default_cookie_file() -> Path:
 class Config(BaseSettings):
     """Configuration for Pararam Nexus MCP server.
 
-    Two authentication modes are supported, selected at startup:
+    Authentication modes are selected at startup:
 
     - **full** (default) — login + password + optional 2FA. All MCP tools
       are registered.
     - **limited** — set ``PARARAM_USER_TOKEN`` to an X-UserToken service
       token. Only the chat/message/post tools listed in the README are
       registered; file ops and broad search are excluded.
+    - **oauth** — set ``PARARAM_AUTH_MODE=oauth`` after browser sign-in.
 
-    The two modes are mutually exclusive — providing both
+    OAuth is explicitly selected. In the legacy modes, providing both
     ``PARARAM_USER_TOKEN`` and ``PARARAM_LOGIN``/``PARARAM_PASSWORD`` is a
     configuration error.
     """
@@ -50,6 +54,13 @@ class Config(BaseSettings):
     pararam_login: str | None = Field(None, description='Pararam.io login (full mode)')
     pararam_password: str | None = Field(None, description='Pararam.io password (full mode)')
     pararam_2fa_key: str | None = Field(None, description='Pararam.io 2FA key (full mode, optional)')
+
+    # Browser OAuth is selected explicitly.
+    pararam_auth_mode: str | None = Field(None, description='Select browser-based OAuth sign-in')
+    pararam_oauth_file: Path = Field(
+        default_factory=lambda: _default_cookie_file().with_name('oauth.sqlite3'),
+        description='Per-user Pararam OAuth token database',
+    )
 
     # Pararam.io service token — selects limited mode when set.
     pararam_user_token: str | None = Field(
@@ -77,7 +88,9 @@ class Config(BaseSettings):
 
     @property
     def mode(self) -> Mode:
-        """Return 'limited' if a service token is set, else 'full'."""
+        """Select OAuth explicitly, then fall back to the existing auth modes."""
+        if self.pararam_auth_mode == 'oauth':
+            return 'oauth'
         return 'limited' if self.pararam_user_token else 'full'
 
     def prepare_cookie_storage(self) -> Path:
@@ -98,12 +111,23 @@ class Config(BaseSettings):
         return target
 
     def validate_credentials(self) -> None:
-        """Validate that exactly one auth mode is fully configured.
+        """Validate the configuration for the selected authentication mode.
 
         Raises:
-            ValueError: If both modes are configured, neither mode is
-                configured, or full mode is missing login/password.
+            ValueError: If the selected mode is missing credentials or the
+                legacy credentials conflict.
+            PararamioRequestError: If OAuth storage cannot be read or written.
         """
+        if self.pararam_auth_mode and self.pararam_auth_mode != 'oauth':
+            raise ValueError('Set PARARAM_AUTH_MODE to oauth or leave it unset')
+
+        if self.mode == 'oauth':
+            try:
+                load_oauth_tokens(self.pararam_oauth_file)
+            except PararamioAuthenticationError as exc:
+                raise ValueError('Run pararam-nexus-mcp login before selecting OAuth mode') from exc
+            return
+
         if self.pararam_user_token:
             if self.pararam_login or self.pararam_password:
                 raise ValueError(

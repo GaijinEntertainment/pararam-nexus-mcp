@@ -48,18 +48,19 @@ FastMCP server providing tools for pararam.io (messaging/collaboration platform)
 
 **Entry point:** `server.py` creates FastMCP instance, registers tools from three modules, runs server on stdio transport.
 
-**Client:** `client.py` — singleton `PararamClient` wrapping `AsyncPararamio`. In **full** mode it uses cookie-based session persistence + optional TOTP 2FA; in **limited** mode it passes `user_token=` through to `AsyncPararamio` and the cookie manager is never created.
+**Client** — `client.py` wraps `AsyncPararamio` in the `PararamClient` singleton. Full mode uses cookies, limited mode passes `user_token=`, and OAuth mode loads its saved grant through `oauth.py`.
 
-**Config:** `config.py` — Pydantic BaseSettings loading from `.env`. Either set `PARARAM_LOGIN`/`PARARAM_PASSWORD` (+ optional `PARARAM_2FA_KEY`/`PARARAM_COOKIE_FILE`) for full mode, **or** set `PARARAM_USER_TOKEN` for limited mode. The two sets are mutually exclusive; `Config.validate_credentials()` enforces XOR.
+**Config** — `Config.validate_credentials()` validates the OAuth grant when OAuth is selected and enforces mutual exclusion between the password credentials and service token in the legacy modes. See the [installation guide](docs/INSTALLATION.md#environment-variables).
 
 **Modes:**
 - `full` (default) — every registered tool is available.
-- `limited` (set when `PARARAM_USER_TOKEN` is present) — the server prunes its tool list to the allow-list defined as `LIMITED_MODE_TOOLS` in `server.py`. User tools (`users.py`) aren't registered at all in limited mode.
+- `limited` (set by `PARARAM_USER_TOKEN` with OAuth unset) — the server prunes its tool list to `LIMITED_MODE_TOOLS` in `server.py`.
+- `oauth` (selected with `PARARAM_AUTH_MODE=oauth`) — browser sign-in, a persisted grant, and all registered tools.
 
 **Tools** (in `tools/`):
 - `posts.py` — message search, send, thread building, file upload/download, plus limited-mode tools `get_reply_thread`, `get_replies_to_post`, `edit_post`, `delete_post` (12 tools)
 - `chats.py` — chat search/get + create variants (`create_private_chat`, `create_group_chat`, `create_thread_chat`) (5 tools)
-- `users.py` — user search, info, team status (3 tools, full mode only)
+- `users.py` — user search, info, team status (3 tools in full and OAuth modes)
 
 Each tool module exports a `register_*_tools(mcp)` function. Tools use `@mcp.tool()` decorator, return `ToolResponse[T]` (generic wrapper with success/message/error/payload).
 
