@@ -143,16 +143,15 @@ uv sync --dev
 
 The server supports OAuth, password-based sign-in, and service tokens.
 
-### OAuth mode — browser sign-in
+### OAuth mode (default)
 
 Run `pararam-nexus-mcp login` and authorize access in the browser. The tool saves
-the OAuth session in your OS's per-user data directory. Then run the server with
-`PARARAM_AUTH_MODE=oauth` in your MCP client's environment. In this mode the server
-registers the full tool set and updates the saved tokens as they rotate.
+the OAuth session in your OS's per-user data directory. The server registers the
+full tool set and updates the saved tokens as they rotate.
 
 ```sh
 uvx pararam-nexus-mcp login
-PARARAM_AUTH_MODE=oauth uvx pararam-nexus-mcp
+uvx pararam-nexus-mcp
 ```
 
 For a separate session database, set `PARARAM_OAUTH_FILE` to the same absolute
@@ -164,6 +163,7 @@ database and its directory to store refreshed tokens.
 All tools are registered. Cookies are persisted between runs.
 
 ```env
+PARARAM_AUTH_MODE=full
 PARARAM_LOGIN=your_login
 PARARAM_PASSWORD=your_password
 PARARAM_2FA_KEY=your_2fa_key  # optional
@@ -176,6 +176,7 @@ Only the chat / message / post / replies / edit / delete tools are registered;
 user lookups, global search, and file ops are excluded.
 
 ```env
+PARARAM_AUTH_MODE=limited
 PARARAM_USER_TOKEN=your_service_token
 ```
 
@@ -198,44 +199,36 @@ Tools available in limited mode:
 
 ### Claude Code (CLI)
 
-Add the server using the Claude Code CLI:
+Sign in with `uvx pararam-nexus-mcp login`, then add the server:
 
 ```bash
-# Using uvx (recommended)
-claude mcp add pararam-nexus \
-  --env PARARAM_LOGIN=myuser@example.com \
-  --env PARARAM_PASSWORD=mySecurePassword123 \
-  --env PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP \
-  -- uvx pararam-nexus-mcp
+claude mcp add pararam-nexus -- uvx pararam-nexus-mcp
 
-# Using Docker
+# Using Docker with password authentication
 claude mcp add pararam-nexus \
   --env PARARAM_LOGIN=myuser@example.com \
   --env PARARAM_PASSWORD=mySecurePassword123 \
   --env PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP \
-  -- docker run -i --rm ivolnistov/pararam-nexus-mcp:latest
+  -- docker run -i --rm -e PARARAM_AUTH_MODE=full \
+  -e PARARAM_LOGIN -e PARARAM_PASSWORD -e PARARAM_2FA_KEY \
+  ivolnistov/pararam-nexus-mcp:latest
 ```
 
 ### Claude Desktop
 
 #### Option 1: Using uvx (Recommended)
 
-1. Open Claude Desktop preferences
-2. Navigate to the MCP section
-3. Click Edit to open `claude_desktop_config.json`
-4. Add the server configuration:
+1. Run `uvx pararam-nexus-mcp login`.
+2. Open Claude Desktop preferences and navigate to the MCP section.
+3. Click Edit to open `claude_desktop_config.json`.
+4. Add the server configuration.
 
 ```json
 {
   "mcpServers": {
     "pararam-nexus": {
       "command": "uvx",
-      "args": ["pararam-nexus-mcp"],
-      "env": {
-        "PARARAM_LOGIN": "myuser@example.com",
-        "PARARAM_PASSWORD": "mySecurePassword123",
-        "PARARAM_2FA_KEY": "JBSWY3DPEHPK3PXP"
-      }
+      "args": ["pararam-nexus-mcp"]
     }
   }
 }
@@ -261,6 +254,8 @@ Then add to `claude_desktop_config.json`:
         "-v",
         "pararam-mcp-data:/app/.cookies",
         "-e",
+        "PARARAM_AUTH_MODE=full",
+        "-e",
         "PARARAM_LOGIN=myuser@example.com",
         "-e",
         "PARARAM_PASSWORD=mySecurePassword123",
@@ -275,19 +270,14 @@ Then add to `claude_desktop_config.json`:
 
 ### Cursor IDE
 
-Add to `.cursor/mcp.json`:
+Run `uvx pararam-nexus-mcp login` and add the server to `.cursor/mcp.json`.
 
 ```json
 {
   "mcpServers": {
     "pararam-nexus": {
       "command": "uvx",
-      "args": ["pararam-nexus-mcp"],
-      "env": {
-        "PARARAM_LOGIN": "myuser@example.com",
-        "PARARAM_PASSWORD": "mySecurePassword123",
-        "PARARAM_2FA_KEY": "JBSWY3DPEHPK3PXP"
-      }
+      "args": ["pararam-nexus-mcp"]
     }
   }
 }
@@ -312,6 +302,8 @@ Then add to `.cursor/mcp.json`:
         "--rm",
         "-v",
         "pararam-mcp-data:/app/.cookies",
+        "-e",
+        "PARARAM_AUTH_MODE=full",
         "-e",
         "PARARAM_LOGIN=myuser@example.com",
         "-e",
@@ -342,6 +334,7 @@ docker volume create pararam-mcp-data
 # Run with volume mounted
 docker run -i --rm \
   -v pararam-mcp-data:/app/.cookies \
+  -e PARARAM_AUTH_MODE=full \
   -e PARARAM_LOGIN=myuser@example.com \
   -e PARARAM_PASSWORD=mySecurePassword123 \
   -e PARARAM_2FA_KEY=JBSWY3DPEHPK3PXP \
@@ -349,15 +342,15 @@ docker run -i --rm \
 ```
 
 **Environment variables:**
-- `PARARAM_AUTH_MODE=oauth`: Use the saved browser sign-in grant
+- `PARARAM_AUTH_MODE`: `oauth` (default), `full` for password, or `limited` for service token
 - `PARARAM_OAUTH_FILE` (optional): Override the per-user OAuth database path
 - `PARARAM_LOGIN` (full mode): Your pararam.io login
 - `PARARAM_PASSWORD` (full mode): Your pararam.io password
 - `PARARAM_2FA_KEY` (optional): Your 2FA secret key for TOTP authentication in full mode
 - `PARARAM_USER_TOKEN` (limited mode): Service token sent as `X-UserToken`
 
-OAuth takes priority when explicitly selected. With OAuth unset, configure
-`PARARAM_LOGIN` and `PARARAM_PASSWORD` together or use `PARARAM_USER_TOKEN`.
+For an existing password or service-token configuration, set `PARARAM_AUTH_MODE=full`
+or `PARARAM_AUTH_MODE=limited` in the MCP client's environment.
 
 ## Usage
 

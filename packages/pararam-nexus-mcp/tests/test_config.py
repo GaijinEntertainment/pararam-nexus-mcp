@@ -31,12 +31,12 @@ def test_attachment_download_limit_must_be_positive(monkeypatch: pytest.MonkeyPa
         Config(_env_file=None)
 
 
-def test_oauth_explicitly_selects_the_saved_grant(tmp_path: Path) -> None:
-    """OAuth selection takes priority when the previous login is still configured."""
+@pytest.mark.parametrize('auth_mode', [None, '', 'oauth'])
+def test_oauth_uses_saved_grant_even_with_legacy_credentials(tmp_path: Path, auth_mode: str | None) -> None:
     path = tmp_path / 'oauth.sqlite3'
     config = Config(
         _env_file=None,
-        pararam_auth_mode='oauth',
+        pararam_auth_mode=auth_mode,
         pararam_login='user',
         pararam_user_token='placeholder',
         pararam_oauth_file=path,
@@ -54,12 +54,29 @@ def test_oauth_explicitly_selects_the_saved_grant(tmp_path: Path) -> None:
     config.validate_credentials()
 
 
-def test_empty_auth_mode_preserves_service_token_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv('PARARAM_AUTH_MODE', '')
-    config = Config(_env_file=None, pararam_user_token='placeholder')
+@pytest.mark.parametrize(
+    ('auth_mode', 'login', 'password', 'token'),
+    [('full', 'user', 'placeholder', None), ('limited', None, None, 'placeholder')],
+)
+def test_explicit_legacy_auth_modes(
+    monkeypatch: pytest.MonkeyPatch,
+    auth_mode: str,
+    login: str | None,
+    password: str | None,
+    token: str | None,
+) -> None:
+    monkeypatch.setenv('PARARAM_AUTH_MODE', auth_mode)
+    config = Config(_env_file=None, pararam_login=login, pararam_password=password, pararam_user_token=token)
 
-    assert config.mode == 'limited'
+    assert config.mode == auth_mode
     config.validate_credentials()
+
+
+def test_limited_mode_requires_service_token() -> None:
+    config = Config(_env_file=None, pararam_auth_mode='limited', pararam_user_token=None)
+
+    with pytest.raises(ValueError, match='PARARAM_USER_TOKEN is required in limited mode'):
+        config.validate_credentials()
 
 
 def test_corrupt_oauth_database_reports_storage_error(tmp_path: Path) -> None:
@@ -71,12 +88,12 @@ def test_corrupt_oauth_database_reports_storage_error(tmp_path: Path) -> None:
         config.validate_credentials()
 
 
-@pytest.mark.parametrize('auth_mode', ['full', 'limited'])
+@pytest.mark.parametrize('auth_mode', ['password', 'token'])
 def test_unsupported_auth_mode_reports_configuration_error(monkeypatch: pytest.MonkeyPatch, auth_mode: str) -> None:
     monkeypatch.setenv('PARARAM_AUTH_MODE', auth_mode)
     config = Config(_env_file=None)
 
-    with pytest.raises(ValueError, match='Set PARARAM_AUTH_MODE to oauth or leave it unset'):
+    with pytest.raises(ValueError, match='PARARAM_AUTH_MODE must be oauth, full, or limited'):
         config.validate_credentials()
 
 

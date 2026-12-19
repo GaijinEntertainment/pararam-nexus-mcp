@@ -26,14 +26,14 @@ powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 
 The server selects an authentication mode from your environment.
 
-#### OAuth mode — browser sign-in
+#### OAuth mode (default)
 
-Authorize the server in your browser and select OAuth in the MCP environment.
-OAuth registers all tools and saves the grant in your per-user data directory.
+Authorize the server in your browser. The server saves the grant in your per-user
+data directory and registers all tools.
 
 ```bash
 uvx pararam-nexus-mcp login
-PARARAM_AUTH_MODE=oauth uvx pararam-nexus-mcp
+uvx pararam-nexus-mcp
 ```
 
 For a custom database, set `PARARAM_OAUTH_FILE` to the same absolute path for both
@@ -44,6 +44,7 @@ commands. The database and its directory must be writable for token refresh.
 Full mode registers all tools and persists cookies between runs:
 
 ```bash
+PARARAM_AUTH_MODE=full \
 PARARAM_LOGIN=your_email@example.com \
 PARARAM_PASSWORD=your_password \
 PARARAM_2FA_KEY=your_2fa_key \
@@ -52,11 +53,12 @@ uvx pararam-nexus-mcp
 
 #### Limited mode: `X-UserToken` service token
 
-Limited mode uses `PARARAM_USER_TOKEN` instead of login/password. It registers
+Limited mode uses `PARARAM_USER_TOKEN` for authentication. It registers
 only chat, message, post, replies, edit, and delete tools. User lookups, global
 search, and file operations are excluded.
 
 ```bash
+PARARAM_AUTH_MODE=limited \
 PARARAM_USER_TOKEN=your_service_token \
 uvx pararam-nexus-mcp
 ```
@@ -84,21 +86,19 @@ Tools available in limited mode:
 
 ### 3. Verify Package Startup
 
-Run the server once to verify `uvx` can install and start the published package:
+After browser sign-in, verify `uvx` can install and start the server.
 
 ```bash
-PARARAM_LOGIN=your_email@example.com \
-PARARAM_PASSWORD=your_password \
-PARARAM_2FA_KEY=your_2fa_key \
 uvx pararam-nexus-mcp
 ```
 
 Press Ctrl-C to stop the server.
 
-Use `PARARAM_AUTH_MODE=oauth` after browser sign-in. For full mode, use password credentials.
+For an existing password configuration, select full mode in the client's environment.
 
 ```env
 # Required in full mode: your pararam.io credentials
+PARARAM_AUTH_MODE=full
 PARARAM_LOGIN=your_email@example.com
 PARARAM_PASSWORD=your_password
 
@@ -110,6 +110,7 @@ Limited mode:
 
 ```env
 # Required in limited mode; do not set login/password with it
+PARARAM_AUTH_MODE=limited
 PARARAM_USER_TOKEN=your_service_token
 ```
 
@@ -154,10 +155,7 @@ For OAuth mode, run `uvx pararam-nexus-mcp login` first and configure the server
   "mcpServers": {
     "pararam-nexus": {
       "command": "uvx",
-      "args": ["pararam-nexus-mcp"],
-      "env": {
-        "PARARAM_AUTH_MODE": "oauth"
-      }
+      "args": ["pararam-nexus-mcp"]
     }
   }
 }
@@ -172,6 +170,7 @@ Full mode:
       "command": "uvx",
       "args": ["pararam-nexus-mcp"],
       "env": {
+        "PARARAM_AUTH_MODE": "full",
         "PARARAM_LOGIN": "your_email@example.com",
         "PARARAM_PASSWORD": "your_password",
         "PARARAM_2FA_KEY": "your_2fa_key"
@@ -190,6 +189,7 @@ Limited mode:
       "command": "uvx",
       "args": ["pararam-nexus-mcp"],
       "env": {
+        "PARARAM_AUTH_MODE": "limited",
         "PARARAM_USER_TOKEN": "your_service_token"
       }
     }
@@ -217,7 +217,7 @@ All configuration is done through environment variables:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `PARARAM_AUTH_MODE` | OAuth mode | - | Set to `oauth` after running `pararam-nexus-mcp login` |
+| `PARARAM_AUTH_MODE` | No | `oauth` | Select `oauth`, `full` (password), or `limited` (service token) |
 | `PARARAM_OAUTH_FILE` | No | `oauth.sqlite3` in the per-user data directory | Absolute path for the browser sign-in grant |
 | `PARARAM_LOGIN` | Full mode | - | Your pararam.io email/username |
 | `PARARAM_PASSWORD` | Full mode | - | Your pararam.io password |
@@ -226,8 +226,8 @@ All configuration is done through environment variables:
 | `MCP_DEBUG` | No | `false` | Enable debug logging |
 | `DEBUG` | No | `false` | Alternative debug flag |
 
-OAuth takes priority when explicitly selected. With OAuth unset, configure
-`PARARAM_LOGIN` and `PARARAM_PASSWORD` together or use `PARARAM_USER_TOKEN`.
+Existing password and service-token configurations need `PARARAM_AUTH_MODE=full`
+or `PARARAM_AUTH_MODE=limited`, respectively.
 
 ### Cookie Storage
 

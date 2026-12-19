@@ -50,12 +50,12 @@ FastMCP server providing tools for pararam.io (messaging/collaboration platform)
 
 **Client** — `client.py` wraps `AsyncPararamio` in the `PararamClient` singleton. Full mode uses cookies, limited mode passes `user_token=`, and OAuth mode loads its saved grant through `oauth.py`.
 
-**Config** — `Config.validate_credentials()` validates the OAuth grant when OAuth is selected and enforces mutual exclusion between the password credentials and service token in the legacy modes. See the [installation guide](docs/INSTALLATION.md#environment-variables).
+**Config** — `Config.validate_credentials()` validates credentials for the selected mode and enforces mutual exclusion between password credentials and service tokens in full and limited modes. See the [installation guide](docs/INSTALLATION.md#environment-variables).
 
 **Modes:**
-- `full` (default) — every registered tool is available.
-- `limited` (set by `PARARAM_USER_TOKEN` with OAuth unset) — the server prunes its tool list to `LIMITED_MODE_TOOLS` in `server.py`.
-- `oauth` (selected with `PARARAM_AUTH_MODE=oauth`) — browser sign-in, a persisted grant, and all registered tools.
+- `oauth` (default) — browser sign-in, a persisted grant, and all registered tools.
+- `full` (set `PARARAM_AUTH_MODE=full`) — password and optional 2FA with all registered tools.
+- `limited` (set `PARARAM_AUTH_MODE=limited`) — service token and the `LIMITED_MODE_TOOLS` allow-list in `server.py`.
 
 **Tools** (in `tools/`):
 - `posts.py` — message search, send, thread building, file upload/download, plus limited-mode tools `get_reply_thread`, `get_replies_to_post`, `edit_post`, `delete_post` (12 tools)

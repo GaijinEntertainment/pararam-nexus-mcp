@@ -90,7 +90,7 @@ def _login() -> None:
         raise SystemExit(f'Pararam OAuth sign-in failed: {exc!s}') from None
     except (OSError, PararamioAuthenticationError, PararamioRequestError) as exc:
         raise SystemExit(f'Pararam OAuth sign-in failed: {exc!s}') from None
-    print('OAuth session saved. Set PARARAM_AUTH_MODE=oauth in the MCP client environment.', file=sys.stderr)
+    print('OAuth session saved.', file=sys.stderr)
 
 
 def main() -> None:

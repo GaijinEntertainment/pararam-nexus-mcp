@@ -40,9 +40,11 @@ This will automatically run linters and formatters on every commit.
 
 3. **Configure environment:**
 
-Create `.env` file with your credentials:
+Run `uv run pararam-nexus-mcp login` for the default OAuth mode. To use password
+authentication, add these settings to `.env`.
 
 ```env
+PARARAM_AUTH_MODE=full
 PARARAM_LOGIN=your_email@example.com
 PARARAM_PASSWORD=your_password
 PARARAM_2FA_KEY=your_2fa_key  # Optional
@@ -60,8 +62,8 @@ MCP Inspector is a development tool for testing and debugging MCP servers intera
 ```
 
 This will:
-1. Load environment variables from `.env`
-2. Start the MCP server
+1. Start the MCP server, which reads `.env`
+2. Connect MCP Inspector to the server
 3. Open MCP Inspector in your browser
 4. Allow you to test tools interactively
 

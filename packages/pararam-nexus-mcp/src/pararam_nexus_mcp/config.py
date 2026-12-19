@@ -31,16 +31,13 @@ class Config(BaseSettings):
 
     Authentication modes are selected at startup:
 
-    - **full** (default) — login + password + optional 2FA. All MCP tools
+    - **oauth** (default) — browser sign-in with a saved grant. All tools
       are registered.
-    - **limited** — set ``PARARAM_USER_TOKEN`` to an X-UserToken service
-      token. Only the chat/message/post tools listed in the README are
-      registered; file ops and broad search are excluded.
-    - **oauth** — set ``PARARAM_AUTH_MODE=oauth`` after browser sign-in.
-
-    OAuth is explicitly selected. In the legacy modes, providing both
-    ``PARARAM_USER_TOKEN`` and ``PARARAM_LOGIN``/``PARARAM_PASSWORD`` is a
-    configuration error.
+    - **full** — set ``PARARAM_AUTH_MODE=full`` for login, password, and
+      optional 2FA. All tools are registered.
+    - **limited** — set ``PARARAM_AUTH_MODE=limited`` and an X-UserToken
+      service token. Only the chat/message/post tools listed in the README
+      are registered.
     """
 
     model_config = SettingsConfigDict(
@@ -55,14 +52,12 @@ class Config(BaseSettings):
     pararam_password: str | None = Field(None, description='Pararam.io password (full mode)')
     pararam_2fa_key: str | None = Field(None, description='Pararam.io 2FA key (full mode, optional)')
 
-    # Browser OAuth is selected explicitly.
-    pararam_auth_mode: str | None = Field(None, description='Select browser-based OAuth sign-in')
+    pararam_auth_mode: str | None = Field(None, description='Authentication mode: oauth (default), full, or limited')
     pararam_oauth_file: Path = Field(
         default_factory=lambda: _default_cookie_file().with_name('oauth.sqlite3'),
         description='Per-user Pararam OAuth token database',
     )
 
-    # Pararam.io service token — selects limited mode when set.
     pararam_user_token: str | None = Field(
         None,
         description='Pararam.io X-UserToken service token (limited mode)',
@@ -88,10 +83,14 @@ class Config(BaseSettings):
 
     @property
     def mode(self) -> Mode:
-        """Select OAuth explicitly, then fall back to the existing auth modes."""
-        if self.pararam_auth_mode == 'oauth':
-            return 'oauth'
-        return 'limited' if self.pararam_user_token else 'full'
+        """Use OAuth by default and validate any explicit mode."""
+        match self.pararam_auth_mode:
+            case None | '' | 'oauth':
+                return 'oauth'
+            case 'full' | 'limited' as mode:
+                return mode
+            case _:
+                raise ValueError('PARARAM_AUTH_MODE must be oauth, full, or limited')
 
     def prepare_cookie_storage(self) -> Path:
         """Ensure the cookie directory exists with private permissions.
@@ -118,32 +117,28 @@ class Config(BaseSettings):
                 legacy credentials conflict.
             PararamioRequestError: If OAuth storage cannot be read or written.
         """
-        if self.pararam_auth_mode and self.pararam_auth_mode != 'oauth':
-            raise ValueError('Set PARARAM_AUTH_MODE to oauth or leave it unset')
-
-        if self.mode == 'oauth':
+        mode = self.mode
+        if mode == 'oauth':
             try:
                 load_oauth_tokens(self.pararam_oauth_file)
             except PararamioAuthenticationError as exc:
-                raise ValueError('Run pararam-nexus-mcp login before selecting OAuth mode') from exc
+                raise ValueError('Run pararam-nexus-mcp login to sign in to Pararam') from exc
             return
 
-        if self.pararam_user_token:
-            if self.pararam_login or self.pararam_password:
-                raise ValueError(
-                    'PARARAM_USER_TOKEN is mutually exclusive with '
-                    'PARARAM_LOGIN/PARARAM_PASSWORD. Unset one or the other.'
-                )
-            return  # limited mode is fully configured
+        if self.pararam_user_token and (self.pararam_login or self.pararam_password):
+            raise ValueError(
+                'PARARAM_USER_TOKEN is mutually exclusive with PARARAM_LOGIN/PARARAM_PASSWORD. Unset one or the other.'
+            )
+
+        if mode == 'limited':
+            if not self.pararam_user_token:
+                raise ValueError('PARARAM_USER_TOKEN is required in limited mode')
+            return
 
         if not self.pararam_login:
-            raise ValueError(
-                'PARARAM_LOGIN environment variable is required (or set PARARAM_USER_TOKEN for limited mode)'
-            )
+            raise ValueError('PARARAM_LOGIN is required in full mode')
         if not self.pararam_password:
-            raise ValueError(
-                'PARARAM_PASSWORD environment variable is required (or set PARARAM_USER_TOKEN for limited mode)'
-            )
+            raise ValueError('PARARAM_PASSWORD is required in full mode')
 
 
 # Global config instance
