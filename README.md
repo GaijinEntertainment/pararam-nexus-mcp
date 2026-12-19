@@ -348,9 +348,15 @@ docker run -i --rm \
 - `PARARAM_PASSWORD` (full mode): Your pararam.io password
 - `PARARAM_2FA_KEY` (optional): Your 2FA secret key for TOTP authentication in full mode
 - `PARARAM_USER_TOKEN` (limited mode): Service token sent as `X-UserToken`
+- `PARARAM_ENABLED_TOOLS` (optional): Comma-separated tool names to expose
 
 For an existing password or service-token configuration, set `PARARAM_AUTH_MODE=full`
 or `PARARAM_AUTH_MODE=limited` in the MCP client's environment.
+
+To expose selected tools, set `PARARAM_ENABLED_TOOLS=search_messages,get_chat_messages`
+in the MCP client's environment. With the variable unset, the server exposes the
+tools available in the authentication mode. An empty value exposes zero tools.
+Each name must be available in the selected authentication mode.
 
 ## Usage
 

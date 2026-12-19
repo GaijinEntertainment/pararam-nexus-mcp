@@ -223,11 +223,17 @@ All configuration is done through environment variables:
 | `PARARAM_PASSWORD` | Full mode | - | Your pararam.io password |
 | `PARARAM_2FA_KEY` | No | - | TOTP secret key for 2FA in full mode |
 | `PARARAM_USER_TOKEN` | Limited mode | - | Service token sent as `X-UserToken` |
+| `PARARAM_ENABLED_TOOLS` | No | All tools available in the mode | Comma-separated tool names such as `get_chat,get_chat_messages` |
 | `MCP_DEBUG` | No | `false` | Enable debug logging |
 | `DEBUG` | No | `false` | Alternative debug flag |
 
 Existing password and service-token configurations need `PARARAM_AUTH_MODE=full`
 or `PARARAM_AUTH_MODE=limited`, respectively.
+
+`PARARAM_ENABLED_TOOLS` also works in limited mode. For example,
+`PARARAM_ENABLED_TOOLS=get_chat,get_chat_messages` exposes only those two tools
+in any mode. An empty value exposes zero tools. A name unavailable in the
+selected mode causes a startup configuration error.
 
 ### Cookie Storage
 

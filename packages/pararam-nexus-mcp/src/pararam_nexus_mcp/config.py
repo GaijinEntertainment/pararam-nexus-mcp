@@ -70,6 +70,7 @@ class Config(BaseSettings):
     )
 
     # MCP server settings
+    pararam_enabled_tools: str | None = Field(None, description='Comma-separated names of enabled MCP tools')
     pararam_max_attachment_size_mb: int = Field(default=1, ge=1, description='Attachment download limit in MiB')
     mcp_server_name: str = Field(default='pararam-nexus-mcp', description='MCP server name')
     mcp_server_instructions: str = Field(
@@ -91,6 +92,13 @@ class Config(BaseSettings):
                 return mode
             case _:
                 raise ValueError('PARARAM_AUTH_MODE must be oauth, full, or limited')
+
+    @property
+    def enabled_tools(self) -> frozenset[str] | None:
+        """Return the configured tool allow-list when present."""
+        if self.pararam_enabled_tools is None:
+            return None
+        return frozenset(name for name in map(str.strip, self.pararam_enabled_tools.split(',')) if name)
 
     def prepare_cookie_storage(self) -> Path:
         """Ensure the cookie directory exists with private permissions.

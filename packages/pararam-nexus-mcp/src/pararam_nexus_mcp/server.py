@@ -13,7 +13,7 @@ import sys
 from fastmcp import FastMCP
 from pararamio_aio import OAuthSession, PararamioAuthenticationError, PararamioRequestError
 
-from pararam_nexus_mcp.config import config
+from pararam_nexus_mcp.config import Mode, config
 from pararam_nexus_mcp.formatting import PARARAM_FORMATTING_GUIDE, PARARAM_FORMATTING_REFERENCE
 from pararam_nexus_mcp.oauth import save_oauth_tokens
 from pararam_nexus_mcp.tools.chats import register_chat_tools
@@ -61,17 +61,20 @@ def pararam_message_formatting() -> str:
     return PARARAM_FORMATTING_REFERENCE
 
 
-async def _prune_to_limited_tools(server: FastMCP[None]) -> list[str]:
-    """In limited mode, drop every registered tool not in the allow-list.
+async def _prune_tools(server: FastMCP[None], mode: Mode, enabled_tools: frozenset[str] | None) -> list[str]:
+    """Restrict the tool registry to tools permitted by the mode and selected by the user."""
+    registered = {tool.name for tool in await server.list_tools()}
+    allowed = registered & LIMITED_MODE_TOOLS if mode == 'limited' else registered
+    if enabled_tools is not None:
+        unavailable = enabled_tools - allowed
+        if unavailable:
+            names = ', '.join(sorted(unavailable))
+            raise ValueError(f'PARARAM_ENABLED_TOOLS contains tools unavailable in {mode} mode: {names}')
+        allowed = allowed.intersection(enabled_tools)
 
-    Returns the sorted list of tool names that remain registered.
-    """
-    tools = await server.list_tools()
-    for tool in tools:
-        if tool.name not in LIMITED_MODE_TOOLS:
-            server.local_provider.remove_tool(tool.name)
-    remaining = await server.list_tools()
-    return sorted(t.name for t in remaining)
+    for name in registered - allowed:
+        server.local_provider.remove_tool(name)
+    return sorted(allowed)
 
 
 def _login() -> None:
@@ -105,6 +108,8 @@ def main() -> None:
     try:
         # Validate configuration
         config.validate_credentials()
+        mode = config.mode
+        enabled_tools = config.enabled_tools
 
         # Set up logging (do this before the first logger.info call below)
         log_level = logging.DEBUG if os.getenv('DEBUG') else logging.INFO
@@ -115,16 +120,15 @@ def main() -> None:
 
         register_post_tools(mcp)
         register_chat_tools(mcp)
-        if config.mode != 'limited':
+        if mode != 'limited':
             register_user_tools(mcp)
 
-        # In limited mode, prune to the allow-list. The prune runs once at
-        # startup on a throwaway event loop; mcp.run() spins its own.
-        if config.mode == 'limited':
-            remaining = asyncio.run(_prune_to_limited_tools(mcp))
+        if mode == 'limited' or enabled_tools is not None:
+            remaining = asyncio.run(_prune_tools(mcp, mode, enabled_tools))
             logger.info(
-                'Starting %s (limited mode, %d tools): %s',
+                'Starting %s (%s mode, %d tools): %s',
                 config.mcp_server_name,
+                mode,
                 len(remaining),
                 ', '.join(remaining),
             )
@@ -137,7 +141,7 @@ def main() -> None:
                 'Chats: search_chats | '
                 'Users: search_users, get_user_info, get_user_team_status',
                 config.mcp_server_name,
-                config.mode,
+                mode,
             )
 
         # Run the server - this blocks until interrupted
