@@ -141,13 +141,13 @@ uv sync --dev
 
 ## Configuration
 
-The server supports OAuth, password-based sign-in, and service tokens.
+The server supports OAuth and password-based sign-in.
 
 ### OAuth mode (default)
 
 Run `pararam-nexus-mcp login` and authorize access in the browser. The tool saves
-the OAuth session in your OS's per-user data directory. The server registers the
-full tool set and updates the saved tokens as they rotate.
+the OAuth session in your OS's per-user data directory and updates the saved
+tokens as they rotate.
 
 ```sh
 uvx pararam-nexus-mcp login
@@ -160,7 +160,7 @@ database and its directory to store refreshed tokens.
 
 ### Full mode — login + password (+ optional 2FA)
 
-All tools are registered. Cookies are persisted between runs.
+The server saves the session cookies between runs.
 
 ```env
 PARARAM_AUTH_MODE=full
@@ -168,32 +168,6 @@ PARARAM_LOGIN=your_login
 PARARAM_PASSWORD=your_password
 PARARAM_2FA_KEY=your_2fa_key  # optional
 ```
-
-### Limited mode — `X-UserToken` service token
-
-Set `PARARAM_USER_TOKEN` (mutually exclusive with `PARARAM_LOGIN`/`PARARAM_PASSWORD`).
-Only the chat / message / post / replies / edit / delete tools are registered;
-user lookups, global search, and file ops are excluded.
-
-```env
-PARARAM_AUTH_MODE=limited
-PARARAM_USER_TOKEN=your_service_token
-```
-
-To get a service token in Pararam:
-
-1. Open the Pararam **Info Chat** bot documentation.
-2. In **User Tokens**, run **Create new token** (`bot://cmd_create_user_token?title=Create+new+token&conf=True`).
-3. InfoBot will reply with `New user token - ...`.
-4. Copy that value into `PARARAM_USER_TOKEN` and store it as a secret.
-
-Tools available in limited mode:
-
-- **Chats** — `get_chat`, `create_private_chat`, `create_group_chat`,
-  `create_thread_chat`
-- **Posts** — `get_chat_messages`, `get_message_from_url`,
-  `get_reply_thread`, `get_replies_to_post`, `send_message`,
-  `edit_post`, `delete_post`
 
 ## MCP Client Configuration
 
@@ -342,21 +316,16 @@ docker run -i --rm \
 ```
 
 **Environment variables:**
-- `PARARAM_AUTH_MODE`: `oauth` (default), `full` for password, or `limited` for service token
+- `PARARAM_AUTH_MODE`: `oauth` (default) or `full` for password sign-in
 - `PARARAM_OAUTH_FILE` (optional): Override the per-user OAuth database path
 - `PARARAM_LOGIN` (full mode): Your pararam.io login
 - `PARARAM_PASSWORD` (full mode): Your pararam.io password
 - `PARARAM_2FA_KEY` (optional): Your 2FA secret key for TOTP authentication in full mode
-- `PARARAM_USER_TOKEN` (limited mode): Service token sent as `X-UserToken`
 - `PARARAM_ENABLED_TOOLS` (optional): Comma-separated tool names to expose
 
-For an existing password or service-token configuration, set `PARARAM_AUTH_MODE=full`
-or `PARARAM_AUTH_MODE=limited` in the MCP client's environment.
-
 To expose selected tools, set `PARARAM_ENABLED_TOOLS=search_messages,get_chat_messages`
-in the MCP client's environment. With the variable unset, the server exposes the
-tools available in the authentication mode. An empty value exposes zero tools.
-Each name must be available in the selected authentication mode.
+in the MCP client's environment. With the variable unset, the server exposes all
+tools. An empty value exposes zero tools. Unknown names cause a startup configuration error.
 
 ## Usage
 

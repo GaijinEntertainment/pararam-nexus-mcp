@@ -7,4 +7,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 echo "🚀 Starting Pararam Nexus MCP server with Inspector..."
 
 cd "$SCRIPT_DIR" || exit 1
-exec npx -y @modelcontextprotocol/inspector uv run pararam-nexus-mcp
+UV_ENV_ARGS=()
+if [ -f .env ]; then
+    UV_ENV_ARGS=(--env-file .env)
+fi
+exec npx -y @modelcontextprotocol/inspector uv run "${UV_ENV_ARGS[@]}" pararam-nexus-mcp

@@ -38,7 +38,7 @@ def test_oauth_uses_saved_grant_even_with_legacy_credentials(tmp_path: Path, aut
         _env_file=None,
         pararam_auth_mode=auth_mode,
         pararam_login='user',
-        pararam_user_token='placeholder',
+        pararam_password='placeholder',
         pararam_oauth_file=path,
     )
 
@@ -54,29 +54,12 @@ def test_oauth_uses_saved_grant_even_with_legacy_credentials(tmp_path: Path, aut
     config.validate_credentials()
 
 
-@pytest.mark.parametrize(
-    ('auth_mode', 'login', 'password', 'token'),
-    [('full', 'user', 'placeholder', None), ('limited', None, None, 'placeholder')],
-)
-def test_explicit_legacy_auth_modes(
-    monkeypatch: pytest.MonkeyPatch,
-    auth_mode: str,
-    login: str | None,
-    password: str | None,
-    token: str | None,
-) -> None:
-    monkeypatch.setenv('PARARAM_AUTH_MODE', auth_mode)
-    config = Config(_env_file=None, pararam_login=login, pararam_password=password, pararam_user_token=token)
+def test_full_mode_selects_password_sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('PARARAM_AUTH_MODE', 'full')
+    config = Config(_env_file=None, pararam_login='user', pararam_password='placeholder')
 
-    assert config.mode == auth_mode
+    assert config.mode == 'full'
     config.validate_credentials()
-
-
-def test_limited_mode_requires_service_token() -> None:
-    config = Config(_env_file=None, pararam_auth_mode='limited', pararam_user_token=None)
-
-    with pytest.raises(ValueError, match='PARARAM_USER_TOKEN is required in limited mode'):
-        config.validate_credentials()
 
 
 def test_corrupt_oauth_database_reports_storage_error(tmp_path: Path) -> None:
@@ -88,12 +71,12 @@ def test_corrupt_oauth_database_reports_storage_error(tmp_path: Path) -> None:
         config.validate_credentials()
 
 
-@pytest.mark.parametrize('auth_mode', ['password', 'token'])
+@pytest.mark.parametrize('auth_mode', ['password', 'limited'])
 def test_unsupported_auth_mode_reports_configuration_error(monkeypatch: pytest.MonkeyPatch, auth_mode: str) -> None:
     monkeypatch.setenv('PARARAM_AUTH_MODE', auth_mode)
     config = Config(_env_file=None)
 
-    with pytest.raises(ValueError, match='PARARAM_AUTH_MODE must be oauth, full, or limited'):
+    with pytest.raises(ValueError, match='PARARAM_AUTH_MODE must be oauth or full'):
         config.validate_credentials()
 
 

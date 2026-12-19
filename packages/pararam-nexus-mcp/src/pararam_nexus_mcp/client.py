@@ -52,11 +52,7 @@ class PararamClient:
 
         logger.info('Connecting to pararam.io (%s mode)', config.mode)
 
-        if config.mode == 'limited':
-            # Token mode: AsyncPararamio sets the X-UserToken header itself and
-            # never needs cookies, login, or 2FA.
-            client_context = AsyncPararamio(user_token=config.pararam_user_token)
-        elif config.mode == 'oauth':
+        if config.mode == 'oauth':
             oauth_session = await asyncio.to_thread(StoredOAuthSession, config.pararam_oauth_file)
             client_context = AsyncPararamio(oauth_session=oauth_session)
         else:
@@ -70,7 +66,7 @@ class PararamClient:
 
         # Enter async context manager to initialize session. In full mode
         # AsyncPararamio loads cookies from cookie_manager and authenticates
-        # only if needed; in limited mode it just opens the httpx session.
+        # only if needed.
         try:
             self._client = await client_context.__aenter__()
             logger.info('Successfully connected to pararam.io')

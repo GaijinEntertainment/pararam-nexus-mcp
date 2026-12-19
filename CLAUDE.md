@@ -48,19 +48,18 @@ FastMCP server providing tools for pararam.io (messaging/collaboration platform)
 
 **Entry point:** `server.py` creates FastMCP instance, registers tools from three modules, runs server on stdio transport.
 
-**Client** — `client.py` wraps `AsyncPararamio` in the `PararamClient` singleton. Full mode uses cookies, limited mode passes `user_token=`, and OAuth mode loads its saved grant through `oauth.py`.
+**Client** — `client.py` wraps `AsyncPararamio` in the `PararamClient` singleton. Full mode uses cookies and OAuth mode loads its saved grant through `oauth.py`.
 
-**Config** — `Config.validate_credentials()` validates credentials for the selected mode and enforces mutual exclusion between password credentials and service tokens in full and limited modes. See the [installation guide](docs/INSTALLATION.md#environment-variables).
+**Config** — `Config.validate_credentials()` validates credentials for the selected mode. `PARARAM_ENABLED_TOOLS` restricts the registered tools in either mode. See the [installation guide](docs/INSTALLATION.md#environment-variables).
 
 **Modes:**
 - `oauth` (default) — browser sign-in, a persisted grant, and all registered tools.
 - `full` (set `PARARAM_AUTH_MODE=full`) — password and optional 2FA with all registered tools.
-- `limited` (set `PARARAM_AUTH_MODE=limited`) — service token and the `LIMITED_MODE_TOOLS` allow-list in `server.py`.
 
 **Tools** (in `tools/`):
-- `posts.py` — message search, send, thread building, file upload/download, plus limited-mode tools `get_reply_thread`, `get_replies_to_post`, `edit_post`, `delete_post` (12 tools)
+- `posts.py` — message search, send, thread building, file upload/download, `get_reply_thread`, `get_replies_to_post`, `edit_post`, and `delete_post` (12 tools)
 - `chats.py` — chat search/get + create variants (`create_private_chat`, `create_group_chat`, `create_thread_chat`) (5 tools)
-- `users.py` — user search, info, team status (3 tools in full and OAuth modes)
+- `users.py` — user search, info, team status (3 tools)
 
 Each tool module exports a `register_*_tools(mcp)` function. Tools use `@mcp.tool()` decorator, return `ToolResponse[T]` (generic wrapper with success/message/error/payload).
 

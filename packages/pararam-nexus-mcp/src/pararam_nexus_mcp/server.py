@@ -13,7 +13,7 @@ import sys
 from fastmcp import FastMCP
 from pararamio_aio import OAuthSession, PararamioAuthenticationError, PararamioRequestError
 
-from pararam_nexus_mcp.config import Mode, config
+from pararam_nexus_mcp.config import config
 from pararam_nexus_mcp.formatting import PARARAM_FORMATTING_GUIDE, PARARAM_FORMATTING_REFERENCE
 from pararam_nexus_mcp.oauth import save_oauth_tokens
 from pararam_nexus_mcp.tools.chats import register_chat_tools
@@ -21,26 +21,6 @@ from pararam_nexus_mcp.tools.posts import register_post_tools
 from pararam_nexus_mcp.tools.users import register_user_tools
 
 logger = logging.getLogger(__name__)
-
-# Tool names available in limited (X-UserToken) mode. Everything else is
-# stripped after registration. See README "Modes" section for rationale.
-LIMITED_MODE_TOOLS: frozenset[str] = frozenset(
-    {
-        # Chat operations
-        'get_chat',
-        'create_private_chat',
-        'create_group_chat',
-        'create_thread_chat',
-        # Post operations
-        'get_chat_messages',
-        'get_message_from_url',
-        'get_reply_thread',
-        'get_replies_to_post',
-        'send_message',
-        'edit_post',
-        'delete_post',
-    }
-)
 
 # Initialize FastMCP server
 mcp = FastMCP(
@@ -61,20 +41,16 @@ def pararam_message_formatting() -> str:
     return PARARAM_FORMATTING_REFERENCE
 
 
-async def _prune_tools(server: FastMCP[None], mode: Mode, enabled_tools: frozenset[str] | None) -> list[str]:
-    """Restrict the tool registry to tools permitted by the mode and selected by the user."""
+async def _prune_tools(server: FastMCP[None], enabled_tools: frozenset[str]) -> None:
+    """Keep only the selected tools in the registry."""
     registered = {tool.name for tool in await server.list_tools()}
-    allowed = registered & LIMITED_MODE_TOOLS if mode == 'limited' else registered
-    if enabled_tools is not None:
-        unavailable = enabled_tools - allowed
-        if unavailable:
-            names = ', '.join(sorted(unavailable))
-            raise ValueError(f'PARARAM_ENABLED_TOOLS contains tools unavailable in {mode} mode: {names}')
-        allowed = allowed.intersection(enabled_tools)
+    unknown = enabled_tools - registered
+    if unknown:
+        names = ', '.join(sorted(unknown))
+        raise ValueError(f'PARARAM_ENABLED_TOOLS contains unknown tools: {names}')
 
-    for name in registered - allowed:
+    for name in registered - enabled_tools:
         server.local_provider.remove_tool(name)
-    return sorted(allowed)
 
 
 def _login() -> None:
@@ -120,17 +96,16 @@ def main() -> None:
 
         register_post_tools(mcp)
         register_chat_tools(mcp)
-        if mode != 'limited':
-            register_user_tools(mcp)
+        register_user_tools(mcp)
 
-        if mode == 'limited' or enabled_tools is not None:
-            remaining = asyncio.run(_prune_tools(mcp, mode, enabled_tools))
+        if enabled_tools is not None:
+            asyncio.run(_prune_tools(mcp, enabled_tools))
             logger.info(
                 'Starting %s (%s mode, %d tools): %s',
                 config.mcp_server_name,
                 mode,
-                len(remaining),
-                ', '.join(remaining),
+                len(enabled_tools),
+                ', '.join(sorted(enabled_tools)),
             )
         else:
             logger.info(

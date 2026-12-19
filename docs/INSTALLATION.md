@@ -29,7 +29,7 @@ The server selects an authentication mode from your environment.
 #### OAuth mode (default)
 
 Authorize the server in your browser. The server saves the grant in your per-user
-data directory and registers all tools.
+data directory.
 
 ```bash
 uvx pararam-nexus-mcp login
@@ -41,7 +41,7 @@ commands. The database and its directory must be writable for token refresh.
 
 #### Full mode: login + password (+ optional 2FA)
 
-Full mode registers all tools and persists cookies between runs:
+Select full mode to sign in with a password and persist cookies between runs.
 
 ```bash
 PARARAM_AUTH_MODE=full \
@@ -50,39 +50,6 @@ PARARAM_PASSWORD=your_password \
 PARARAM_2FA_KEY=your_2fa_key \
 uvx pararam-nexus-mcp
 ```
-
-#### Limited mode: `X-UserToken` service token
-
-Limited mode uses `PARARAM_USER_TOKEN` for authentication. It registers
-only chat, message, post, replies, edit, and delete tools. User lookups, global
-search, and file operations are excluded.
-
-```bash
-PARARAM_AUTH_MODE=limited \
-PARARAM_USER_TOKEN=your_service_token \
-uvx pararam-nexus-mcp
-```
-
-`PARARAM_USER_TOKEN` is mutually exclusive with `PARARAM_LOGIN` and
-`PARARAM_PASSWORD`.
-
-To get a user token:
-
-1. Open the Pararam **Info Chat** bot documentation.
-2. In **User Tokens**, run **Create new token** (`bot://cmd_create_user_token?title=Create+new+token&conf=True`).
-3. InfoBot will reply with `New user token - ...`.
-4. Copy that value into `PARARAM_USER_TOKEN` and store it as a secret.
-
-You can also run **Get user tokens** (`bot://cmd_get_user_tokens?title=Get+user+tokens&conf=True`)
-to view the tokens created under your account.
-
-Tools available in limited mode:
-
-- **Chats**: `get_chat`, `create_private_chat`, `create_group_chat`,
-  `create_thread_chat`
-- **Posts**: `get_chat_messages`, `get_message_from_url`,
-  `get_reply_thread`, `get_replies_to_post`, `send_message`,
-  `edit_post`, `delete_post`
 
 ### 3. Verify Package Startup
 
@@ -106,19 +73,10 @@ PARARAM_PASSWORD=your_password
 PARARAM_2FA_KEY=your_2fa_secret_key
 ```
 
-Limited mode:
-
-```env
-# Required in limited mode; do not set login/password with it
-PARARAM_AUTH_MODE=limited
-PARARAM_USER_TOKEN=your_service_token
-```
-
 Common options:
 
 ```env
-# Optional: Debug mode (set to true for detailed logging)
-MCP_DEBUG=false
+# DEBUG=true
 ```
 
 #### Getting Your 2FA Key
@@ -180,23 +138,6 @@ Full mode:
 }
 ```
 
-Limited mode:
-
-```json
-{
-  "mcpServers": {
-    "pararam-nexus": {
-      "command": "uvx",
-      "args": ["pararam-nexus-mcp"],
-      "env": {
-        "PARARAM_AUTH_MODE": "limited",
-        "PARARAM_USER_TOKEN": "your_service_token"
-      }
-    }
-  }
-}
-```
-
 ### 3. Restart Claude Desktop
 
 Close and reopen Claude Desktop for the changes to take effect.
@@ -217,23 +158,21 @@ All configuration is done through environment variables:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `PARARAM_AUTH_MODE` | No | `oauth` | Select `oauth`, `full` (password), or `limited` (service token) |
+| `PARARAM_AUTH_MODE` | No | `oauth` | Select `oauth` or `full` (password) |
 | `PARARAM_OAUTH_FILE` | No | `oauth.sqlite3` in the per-user data directory | Absolute path for the browser sign-in grant |
 | `PARARAM_LOGIN` | Full mode | - | Your pararam.io email/username |
 | `PARARAM_PASSWORD` | Full mode | - | Your pararam.io password |
 | `PARARAM_2FA_KEY` | No | - | TOTP secret key for 2FA in full mode |
-| `PARARAM_USER_TOKEN` | Limited mode | - | Service token sent as `X-UserToken` |
-| `PARARAM_ENABLED_TOOLS` | No | All tools available in the mode | Comma-separated tool names such as `get_chat,get_chat_messages` |
-| `MCP_DEBUG` | No | `false` | Enable debug logging |
-| `DEBUG` | No | `false` | Alternative debug flag |
+| `PARARAM_ENABLED_TOOLS` | No | All tools | Comma-separated tool names such as `get_chat,get_chat_messages` |
+| `DEBUG` | No | Unset | A non-empty value such as `true` enables debug logging |
 
-Existing password and service-token configurations need `PARARAM_AUTH_MODE=full`
-or `PARARAM_AUTH_MODE=limited`, respectively.
+Existing password configurations need `PARARAM_AUTH_MODE=full`. To migrate a
+service-token configuration to OAuth, remove the old `PARARAM_AUTH_MODE=limited`
+and `PARARAM_USER_TOKEN` settings, then run `uvx pararam-nexus-mcp login`.
 
-`PARARAM_ENABLED_TOOLS` also works in limited mode. For example,
-`PARARAM_ENABLED_TOOLS=get_chat,get_chat_messages` exposes only those two tools
-in any mode. An empty value exposes zero tools. A name unavailable in the
-selected mode causes a startup configuration error.
+In both modes, `PARARAM_ENABLED_TOOLS=get_chat,get_chat_messages` exposes only
+those two tools. An empty value exposes zero tools. An unknown name causes a
+startup configuration error.
 
 ### Cookie Storage
 
@@ -248,7 +187,7 @@ Windows: %LOCALAPPDATA%\pararam-nexus-mcp\cookies.json
 
 The directory is created with `0700` and the file with `0600` permissions. Override the location
 with `PARARAM_COOKIE_FILE` (absolute path). This file is created and maintained automatically — you
-don't need to manage it. Limited mode does not use cookie storage.
+don't need to manage it.
 
 **Security Note:** This file contains sensitive session data. Keep it secure and don't commit it to version control.
 
@@ -271,13 +210,12 @@ This will:
 
 ### 2. Configure Local Environment
 
-Create a `.env` file in the project root:
+For OAuth, run `uv run pararam-nexus-mcp login`. For password sign-in, copy the
+example configuration and set `PARARAM_AUTH_MODE=full` along with your credentials.
 
 ```bash
 cp .env.example .env
 ```
-
-Edit `.env` with your credentials.
 
 ### 3. Install Pre-commit Hooks
 
@@ -319,11 +257,11 @@ Enable debug mode for detailed logging:
 
 ```bash
 # Via environment variable
-MCP_DEBUG=true uv run pararam-nexus-mcp
+DEBUG=true uv run pararam-nexus-mcp
 
 # Or in .env file
-echo "MCP_DEBUG=true" >> .env
-uv run pararam-nexus-mcp
+echo "DEBUG=true" >> .env
+uv run --env-file .env pararam-nexus-mcp
 ```
 
 In debug mode, you'll see:

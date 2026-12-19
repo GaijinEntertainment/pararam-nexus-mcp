@@ -36,7 +36,9 @@ async def test_enabled_tools_restricts_mcp_tool_list(setting: str, expected: set
     instance = FastMCP('tool-selection-test')
     server.register_chat_tools(instance)
     config = Config(_env_file=None, pararam_enabled_tools=setting)
-    await server._prune_tools(instance, 'oauth', config.enabled_tools)
+    enabled_tools = config.enabled_tools
+    assert enabled_tools is not None
+    await server._prune_tools(instance, enabled_tools)
 
     async with Client(instance) as client:
         assert {tool.name for tool in await client.list_tools()} == expected
@@ -47,7 +49,7 @@ async def test_enabled_tools_rejects_an_unknown_name() -> None:
     server.register_chat_tools(instance)
 
     with pytest.raises(ValueError, match=r'PARARAM_ENABLED_TOOLS.*unknown_tool'):
-        await server._prune_tools(instance, 'oauth', frozenset({'get_chat', 'unknown_tool'}))
+        await server._prune_tools(instance, frozenset({'get_chat', 'unknown_tool'}))
 
 
 def test_pararam_formatting_guide_mentions_supported_markup() -> None:

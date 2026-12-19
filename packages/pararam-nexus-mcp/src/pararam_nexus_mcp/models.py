@@ -357,7 +357,7 @@ class GetUserTeamStatusResponse(BaseModel):
     team_statuses: list[TeamStatus] = Field(..., description='List of team statuses')
 
 
-# Limited-mode (X-UserToken) tool payloads ------------------------------------
+# Additional chat and post tool payloads ------------------------------------
 
 
 class GetChatPayload(BaseModel):
