@@ -16,7 +16,7 @@ Guide for developers who want to contribute to or extend Pararam Nexus MCP.
 
 ### Prerequisites
 
-- Python 3.11 or higher
+- Python 3.14 or higher
 - [uv](https://github.com/astral-sh/uv) package manager
 - Node.js (for MCP Inspector)
 
@@ -25,7 +25,7 @@ Guide for developers who want to contribute to or extend Pararam Nexus MCP.
 1. **Clone and install dependencies:**
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/GaijinEntertainment/pararam-nexus-mcp.git
 cd pararam-nexus-mcp
 uv sync --dev
 ```
@@ -41,7 +41,7 @@ This will automatically run linters and formatters on every commit.
 3. **Configure environment:**
 
 Run `uv run pararam-nexus-mcp login` for the default OAuth mode. To use password
-authentication, add these settings to `.env`.
+authentication, copy `.env.example` to `.env` and set the following values.
 
 ```env
 PARARAM_AUTH_MODE=full
@@ -49,6 +49,25 @@ PARARAM_LOGIN=your_email@example.com
 PARARAM_PASSWORD=your_password
 PARARAM_2FA_KEY=your_2fa_key  # Optional
 # DEBUG=true  # Enable debug logging when launching through ./inspector.sh
+```
+
+### Run the Development Server
+
+After signing in with OAuth, start the server from the checkout.
+
+```bash
+uv run pararam-nexus-mcp
+```
+
+If you configured settings in `.env`, pass `--env-file .env` to `uv run`.
+
+To try an unreleased snapshot directly from GitHub, sign in and start the
+server with `uvx`.
+
+```bash
+pararam_snapshot='git+https://github.com/GaijinEntertainment/pararam-nexus-mcp#subdirectory=packages/pararam-nexus-mcp'
+uvx --from "$pararam_snapshot" pararam-nexus-mcp login
+uvx --from "$pararam_snapshot" pararam-nexus-mcp
 ```
 
 ### MCP Inspector
@@ -83,26 +102,25 @@ npx @modelcontextprotocol/inspector uv run --env-file .env pararam-nexus-mcp
 
 ```
 pararam-nexus-mcp/
-├── src/
-│   └── pararam_nexus_mcp/
-│       ├── __init__.py           # Package initialization
-│       ├── server.py             # Main server entry point
-│       ├── client.py             # Pararam.io client wrapper
-│       ├── config.py             # Configuration management
-│       └── tools/                # Tool implementations
-│           ├── __init__.py
-│           ├── messages.py       # Message and file tools
-│           └── users.py          # User tools
-├── tests/                        # Test files
-├── docs/                         # Documentation
-├── pyproject.toml               # Project configuration
-├── uv.lock                      # Dependency lock file
-├── inspector.sh                 # MCP Inspector launcher
-└── README.md                    # Project readme
-
+├── packages/
+│   ├── pararam-nexus-mcp/
+│   │   ├── src/pararam_nexus_mcp/
+│   │   │   ├── server.py         # FastMCP entry point
+│   │   │   ├── client.py         # Pararam client wrapper
+│   │   │   ├── config.py         # Server configuration
+│   │   │   └── tools/            # Posts, chats, and users
+│   │   └── tests/
+│   └── pararam-nexus-channel/
+│       └── src/pararam_nexus_channel/server.py
+├── docs/
+├── pyproject.toml               # Workspace configuration
+├── uv.lock
+└── inspector.sh
 ```
 
 ### Key Files
+
+Paths in this section are relative to `packages/pararam-nexus-mcp/`.
 
 **`src/pararam_nexus_mcp/server.py`**
 - Main entry point
@@ -113,7 +131,7 @@ pararam-nexus-mcp/
 **`src/pararam_nexus_mcp/client.py`**
 - Wraps `pararamio-aio` client
 - Handles authentication
-- Manages cookie storage
+- Uses a saved OAuth grant or password-session cookies
 - Provides singleton access
 
 **`src/pararam_nexus_mcp/config.py`**
@@ -121,10 +139,12 @@ pararam-nexus-mcp/
 - Validates configuration
 - Provides centralized config access
 
-**`src/pararam_nexus_mcp/tools/messages.py`**
+**`src/pararam_nexus_mcp/tools/posts.py`**
 - Message operations (search, get, send)
 - File operations (upload, download)
-- Chat operations (search, threads)
+
+**`src/pararam_nexus_mcp/tools/chats.py`**
+- Chat operations (search, get, create)
 
 **`src/pararam_nexus_mcp/tools/users.py`**
 - User operations (search, info, team status)
@@ -207,13 +227,14 @@ def register_my_tools(mcp: FastMCP[None]) -> None:
 
 ### 3. Register Tool
 
-Add your tool registration to `server.py`:
+Add the import and registration call to `packages/pararam-nexus-mcp/src/pararam_nexus_mcp/server.py`.
 
 ```python
 from pararam_nexus_mcp.tools.my_tools import register_my_tools
 
 # In main():
-register_message_tools(mcp)
+register_post_tools(mcp)
+register_chat_tools(mcp)
 register_user_tools(mcp)
 register_my_tools(mcp)  # Add this
 ```
@@ -239,18 +260,19 @@ Add your tool to `docs/TOOLS.md` following the existing format.
 uv run pytest
 
 # Run with coverage
-uv run pytest --cov=src/pararam_nexus_mcp --cov-report=html
+uv run pytest --cov=pararam_nexus_mcp --cov-report=html
 
 # Run specific test file
-uv run pytest tests/test_client.py
+uv run pytest packages/pararam-nexus-mcp/tests/test_server.py
 
 # Run specific test
-uv run pytest tests/test_client.py::test_get_client
+uv run pytest packages/pararam-nexus-mcp/tests/test_server.py::test_version
 ```
 
 ### Writing Tests
 
-Create test files in the `tests/` directory:
+Create tests for the MCP server in `packages/pararam-nexus-mcp/tests/`. Add
+tests for the channel in `packages/pararam-nexus-channel/tests/`.
 
 ```python
 import pytest
@@ -273,7 +295,7 @@ async def test_my_tool():
 View coverage report:
 
 ```bash
-uv run pytest --cov=src/pararam_nexus_mcp --cov-report=html
+uv run pytest --cov=pararam_nexus_mcp --cov-report=html
 open htmlcov/index.html
 ```
 
@@ -287,13 +309,13 @@ The project uses `ruff` for linting and formatting:
 
 ```bash
 # Check code style
-uv run ruff check src/
+uv run ruff check packages/
 
 # Auto-fix issues
-uv run ruff check --fix src/
+uv run ruff check --fix packages/
 
 # Format code
-uv run ruff format src/
+uv run ruff format packages/
 ```
 
 ### Type Checking
@@ -302,10 +324,10 @@ The project uses `mypy` for static type checking:
 
 ```bash
 # Check types
-uv run mypy src/pararam_nexus_mcp
+uv run mypy packages/pararam-nexus-mcp/src/pararam_nexus_mcp
 
 # Check specific file
-uv run mypy src/pararam_nexus_mcp/tools/messages.py
+uv run mypy packages/pararam-nexus-mcp/src/pararam_nexus_mcp/tools/posts.py
 ```
 
 **Type checking rules:**
@@ -356,14 +378,16 @@ Hooks include:
 
 ### Debug Mode
 
-Enable debug mode for detailed logging:
+Set `DEBUG=true` when starting the server to enable detailed logging.
 
 ```bash
 # Via environment
 DEBUG=true uv run pararam-nexus-mcp
+```
 
-# Or in .env
-echo "DEBUG=true" >> .env
+If you keep `DEBUG=true` in `.env`, load the file when starting the server.
+
+```bash
 uv run --env-file .env pararam-nexus-mcp
 ```
 
@@ -388,19 +412,24 @@ logger.warning('Warning message')
 logger.error('Error occurred: %s', error)
 ```
 
-### MCP Inspector
+### Debug a `send_message` Call
 
-Use MCP Inspector for interactive debugging:
+Start [MCP Inspector](#mcp-inspector), connect to the server, and select
+`send_message` from the tool list. To test a reply with a quote, use the
+following arguments with IDs from a test chat. Running the tool posts a message
+to that chat.
 
-```bash
-./inspector.sh
+```json
+{
+  "chat_id": "123",
+  "text": "That's a great idea!",
+  "reply_to_message_id": "456",
+  "quote_text": "We should implement this feature next week"
+}
 ```
 
-This allows you to:
-- Test tools interactively
-- Inspect tool parameters and responses
-- Debug tool behavior in real-time
-- View server logs
+Omit `quote_text` for a plain reply. For a new message, supply only `chat_id`
+and `text`. Check the tool response and server logs in Inspector.
 
 ### Common Issues
 
@@ -409,12 +438,12 @@ This allows you to:
 - Verify dependencies: `uv sync`
 
 **Authentication issues:**
-- Check credentials in `.env`
-- Delete `~/.pararam_cookies.json` to reset session
+- Follow the [OAuth sign-in troubleshooting steps](INSTALLATION.md#oauth-sign-in-fails)
+  or the [password sign-in steps](INSTALLATION.md#password-sign-in-fails) for the mode you use
 - Enable debug mode to see auth details
 
 **Type errors:**
-- Run `uv run mypy src/pararam_nexus_mcp`
+- Run `uv run mypy packages/pararam-nexus-mcp/src/pararam_nexus_mcp`
 - Add missing type annotations
 - Check for `None` handling
 
@@ -439,13 +468,13 @@ git checkout -b feature/my-new-feature
 
 ```bash
 # Linting
-uv run ruff check src/
+uv run ruff check packages/
 
 # Formatting
-uv run ruff format src/
+uv run ruff format packages/
 
 # Type checking
-uv run mypy src/pararam_nexus_mcp
+uv run mypy packages/pararam-nexus-mcp/src/pararam_nexus_mcp
 
 # Tests
 uv run pytest

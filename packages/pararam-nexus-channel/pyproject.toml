@@ -18,8 +18,9 @@ classifiers = [
     "Framework :: AsyncIO",
 ]
 dependencies = [
-    "mcp>=1.17.0",
+    "mcp>=2.4.0,<3",
     "httpx>=0.24.0",
+    "jsonschema>=4.20.0",
     "pararamio-bot>=3.0.14",
 ]
 
