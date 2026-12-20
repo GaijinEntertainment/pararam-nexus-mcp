@@ -11,12 +11,23 @@ import os
 import sys
 
 import httpx
-from mcp.server.lowlevel import NotificationOptions, Server
+from jsonschema import ValidationError, validate
+from mcp.server import NotificationOptions, Server, ServerRequestContext
 from mcp.server.stdio import stdio_server
 from mcp.shared.message import SessionMessage
-from mcp.types import JSONRPCMessage, JSONRPCNotification
+from mcp.types import (
+    CallToolRequestParams,
+    CallToolResult,
+    JSONRPCNotification,
+    ListToolsResult,
+    PaginatedRequestParams,
+    TextContent,
+    Tool,
+)
 from pararamio_bot import WebhookMessage, WebhookServer
 from pararamio_bot.signature import extract_api_key
+
+from pararam_nexus_channel._version import __version__
 
 logging.basicConfig(level=logging.DEBUG, stream=sys.stderr, format='%(asctime)s %(name)s %(levelname)s %(message)s')
 logger = logging.getLogger('pararam-channel')
@@ -33,69 +44,83 @@ PARARAM_API_BASE = os.environ.get('PARARAM_API_BASE', 'https://api.pararam.io')
 # Track post_nos sent by us to avoid echo
 _sent_post_nos: set[tuple[int, int]] = set()  # (chat_id, post_no)
 
-# Create MCP server with channel + tools capabilities
-mcp = Server(
-    name='pararam-channel',
-    version='0.1.0',
-    instructions=(
-        'Messages from pararam.io arrive as <channel source="pararam-channel" ...>. '
-        'Each message includes user_unique_name, chat_id, and post_no in attributes. '
-        'To reply, use the pararam_channel_reply tool with chat_id and text. '
-        'You can also reply to a specific message by providing reply_no.'
-    ),
+_ID_TYPES = [{'type': 'integer'}, {'type': 'string', 'pattern': r'^[+-]?[0-9]+$'}]
+
+_REPLY_TOOL = Tool(
+    name='pararam_channel_reply',
+    description='Reply to a message in pararam.io chat via the bot',
+    input_schema={
+        'type': 'object',
+        'properties': {
+            'chat_id': {'anyOf': _ID_TYPES, 'description': 'Chat ID to reply in'},
+            'text': {'type': 'string', 'description': 'Message text to send'},
+            'reply_no': {
+                'anyOf': [*_ID_TYPES, {'type': 'null'}],
+                'description': 'Post number to reply to (optional)',
+            },
+        },
+        'required': ['chat_id', 'text'],
+    },
 )
 
 
 # --- Reply tool ---
 
 
-@mcp.list_tools()  # type: ignore[misc]
-async def list_tools() -> list[dict[str, object]]:
+async def list_tools(_ctx: ServerRequestContext[None], _params: PaginatedRequestParams | None) -> ListToolsResult:
     """List available tools."""
-    return [
-        {
-            'name': 'pararam_channel_reply',
-            'description': 'Reply to a message in pararam.io chat via the bot',
-            'inputSchema': {
-                'type': 'object',
-                'properties': {
-                    'chat_id': {'type': 'integer', 'description': 'Chat ID to reply in'},
-                    'text': {'type': 'string', 'description': 'Message text to send'},
-                    'reply_no': {
-                        'type': 'integer',
-                        'description': 'Post number to reply to (optional)',
-                    },
-                },
-                'required': ['chat_id', 'text'],
-            },
-        }
-    ]
+    return ListToolsResult(tools=[_REPLY_TOOL])
 
 
-@mcp.call_tool()  # type: ignore[misc]
-async def call_tool(name: str, arguments: dict[str, object]) -> list[dict[str, str]]:
+async def call_tool(_ctx: ServerRequestContext[None], params: CallToolRequestParams) -> CallToolResult:
     """Handle tool calls."""
-    if name != 'pararam_channel_reply':
-        raise ValueError(f'Unknown tool: {name}')
+    if params.name != _REPLY_TOOL.name:
+        return CallToolResult(content=[TextContent(text=f'Unknown tool: {params.name}')], is_error=True)
 
-    chat_id = int(arguments['chat_id'])  # type: ignore[arg-type]
-    text = str(arguments['text'])
-    reply_no = arguments.get('reply_no')
+    arguments = params.arguments or {}
+    try:
+        validate(arguments, _REPLY_TOOL.input_schema)
+        chat_id = int(arguments['chat_id'])
+        reply_no = arguments.get('reply_no')
+        data: dict[str, object] = {'key': BOT_API_KEY, 'chat_id': chat_id, 'text': arguments['text']}
+        if reply_no is not None:
+            data['reply_no'] = int(reply_no)
+    except ValidationError as exc:
+        message = f'Input validation error at {exc.json_path}: {exc.message}'
+        return CallToolResult(content=[TextContent(text=message)], is_error=True)
+    except ValueError as exc:
+        return CallToolResult(content=[TextContent(text=f'Input validation error: {exc!s}')], is_error=True)
 
-    data: dict[str, object] = {'key': BOT_API_KEY, 'chat_id': chat_id, 'text': text}
-    if reply_no is not None:
-        data['reply_no'] = int(reply_no)  # type: ignore[arg-type]
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(f'{PARARAM_API_BASE}/bot/message', json=data)
+            resp.raise_for_status()
+        result = resp.json()
+        if not isinstance(result, dict):
+            message = 'Expected a JSON object in the Pararam reply response'
+            return CallToolResult(content=[TextContent(text=message)], is_error=True)
+        post_no = result.get('post_no')
+        if post_no is not None:
+            _sent_post_nos.add((chat_id, int(post_no)))
+    except (httpx.HTTPError, OverflowError, TypeError, ValueError) as exc:
+        return CallToolResult(content=[TextContent(text=str(exc))], is_error=True)
 
-    async with httpx.AsyncClient() as client:
-        resp = await client.post(f'{PARARAM_API_BASE}/bot/message', json=data)
-        resp.raise_for_status()
-
-    result = resp.json()
-    post_no = result.get('post_no')
-    if post_no is not None:
-        _sent_post_nos.add((chat_id, int(post_no)))
     logger.info('Replied in chat %d: post_no=%s', chat_id, post_no)
-    return [{'type': 'text', 'text': f'Sent message to chat {chat_id}, post_no={post_no}'}]
+    return CallToolResult(content=[TextContent(text=f'Sent message to chat {chat_id}, post_no={post_no}')])
+
+
+mcp: Server[None] = Server(
+    name='pararam-channel',
+    version=__version__,
+    instructions=(
+        'Messages from pararam.io arrive as <channel source="pararam-channel" ...>. '
+        'Each message includes user_unique_name, chat_id, and post_no in attributes. '
+        'To reply, use the pararam_channel_reply tool with chat_id and text. '
+        'You can also reply to a specific message by providing reply_no.'
+    ),
+    on_list_tools=list_tools,
+    on_call_tool=call_tool,
+)
 
 
 # --- Main ---
@@ -130,16 +155,15 @@ async def _run() -> None:
 
         async def on_message(message: WebhookMessage) -> str | None:
             """Handle incoming webhook message."""
-            # Skip messages from ignored users (e.g. the bot itself)
-            if message.user_id in IGNORED_USER_IDS:
-                logger.debug('Ignored message from user_id=%d', message.user_id)
-                return None
-
-            # Skip echo — messages we sent ourselves via reply tool or send_message
+            # Clear echo tracking even when the sender is ignored.
             key = (message.chat_id, message.post_no)
             if key in _sent_post_nos:
                 _sent_post_nos.discard(key)
                 logger.debug('Skipped echo: chat=%d post=%d', message.chat_id, message.post_no)
+                return None
+
+            if message.user_id in IGNORED_USER_IDS:
+                logger.debug('Ignored message from user_id=%d', message.user_id)
                 return None
 
             # Filter by whitelisted users
@@ -169,7 +193,7 @@ async def _run() -> None:
                 method='notifications/claude/channel',
                 params={'content': content, 'meta': meta},
             )
-            session_msg = SessionMessage(message=JSONRPCMessage(notification))
+            session_msg = SessionMessage(message=notification)
             await write_stream.send(session_msg)
             logger.info('Sent channel notification: %s', content[:80])
             return None

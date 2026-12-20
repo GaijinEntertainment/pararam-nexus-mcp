@@ -1447,7 +1447,7 @@ def register_post_tools(mcp: FastMCP[None]) -> None:
                 return ImageContent(
                     type='image',
                     data=file_base64,
-                    mimeType=target_file.mime_type,
+                    mime_type=target_file.mime_type,
                 )
 
             # For unsupported file types, return info without base64 to avoid breaking chat
