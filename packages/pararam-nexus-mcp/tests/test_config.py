@@ -45,6 +45,8 @@ def test_oauth_uses_saved_grant_even_with_legacy_credentials(tmp_path: Path, aut
     assert config.mode == 'oauth'
     with pytest.raises(ValueError, match='pararam-nexus-mcp login'):
         config.validate_credentials()
+    config.validate_credentials(allow_missing_oauth=True)
+    assert not path.exists()
 
     path.touch()
     with pytest.raises(ValueError, match='pararam-nexus-mcp login'):
@@ -68,7 +70,7 @@ def test_corrupt_oauth_database_reports_storage_error(tmp_path: Path) -> None:
     config = Config(_env_file=None, pararam_auth_mode='oauth', pararam_oauth_file=path)
 
     with pytest.raises(PararamioRequestError, match='Could not read OAuth storage'):
-        config.validate_credentials()
+        config.validate_credentials(allow_missing_oauth=True)
 
 
 @pytest.mark.parametrize('auth_mode', ['password', 'limited'])

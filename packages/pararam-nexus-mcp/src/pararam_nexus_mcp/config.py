@@ -31,8 +31,8 @@ class Config(BaseSettings):
 
     Authentication modes are selected at startup:
 
-    - **oauth** (default) — browser sign-in with a saved grant. All tools
-      are registered.
+    - **oauth** (default) — browser sign-in with a saved grant. Includes
+      the ``oauth_login`` tool for signing in from the MCP client.
     - **full** — set ``PARARAM_AUTH_MODE=full`` for login, password, and
       optional 2FA. All tools are registered.
     """
@@ -109,8 +109,11 @@ class Config(BaseSettings):
                 target.chmod(0o600)
         return target
 
-    def validate_credentials(self) -> None:
+    def validate_credentials(self, *, allow_missing_oauth: bool = False) -> None:
         """Validate the configuration for the selected authentication mode.
+
+        Args:
+            allow_missing_oauth: Allow the server to start before the user signs in.
 
         Raises:
             ValueError: If the auth mode is unknown or its credentials are missing.
@@ -120,6 +123,8 @@ class Config(BaseSettings):
             try:
                 load_oauth_tokens(self.pararam_oauth_file)
             except PararamioAuthenticationError as exc:
+                if allow_missing_oauth:
+                    return
                 raise ValueError(
                     'Run pararam-nexus-mcp login to sign in to Pararam, '
                     'or set PARARAM_AUTH_MODE=full to use password sign-in'
