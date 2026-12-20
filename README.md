@@ -2,95 +2,6 @@
 
 A Model Context Protocol (MCP) server for interacting with [pararam.io](https://pararam.io) - a modern communication and collaboration platform.
 
-## About pararam.io
-
-Pararam.io is a communication platform that provides:
-
-- **Messaging**: Create groups and private chats
-- **Team Organization**: Organize people into teams
-- **Communication**: Group and private calls (audio and video)
-- **Cross-platform**: Available on mobile (iOS, Android, Huawei) and web
-
-This MCP server uses the `pararamio-aio` library to provide asynchronous access to pararam.io features through the Model Context Protocol.
-
-## Features
-
-- Asynchronous API client for pararam.io
-- Browser OAuth with persisted sessions and automatic token refresh
-- Optional password sign-in with two-factor authentication (TOTP)
-- Comprehensive chat and message management
-- File attachment handling (upload and download)
-- URL-based message retrieval
-- Conversation thread building
-
-## Available Tools
-
-### Message Operations
-- **search_messages**: Search for messages across all chats with advanced search syntax (Boolean operators, wildcards, filters)
-- **get_chat_messages**: Get recent messages from a specific chat
-- **send_message**: Send a message to a chat with optional reply and quote text
-- **get_message_from_url**: Extract and retrieve a message from pararam.io URL
-
-### Chat Operations
-- **search_chats**: Search for chats by name or description
-- **build_conversation_thread**: Build a conversation tree from a root message
-
-### File Operations
-- **upload_file_to_chat**: Upload files to a chat (from path or base64 content)
-- **get_post_attachments**: List all attachments in a post
-- **download_post_attachment**: Download attachments (to disk or as ImageContent)
-  - 1 MiB download limit by default. Override with `PARARAM_MAX_ATTACHMENT_SIZE_MB` (for example, `50` for QA logs).
-  - Supported formats for direct display: images (JPEG, PNG, GIF, WEBP), documents (PDF, DOCX, DOC, TXT, RTF, ODT, HTML, EPUB), spreadsheets (XLSX, XLS, CSV), data (JSON, XML)
-  - Returns ImageContent for supported types (displays natively in Claude Desktop/Code)
-  - For unsupported types, requires output_path to save to disk
-  - Saves to disk when output path is provided
-
-### User Operations
-- **search_users**: Search for users by name or unique name
-- **get_user_info**: Get detailed information about a specific user
-- **get_user_team_status**: Get user's status in teams (member, admin, guest)
-
-## Tool Details
-
-### send_message
-
-Send a message to a chat with optional reply and quote functionality.
-
-**Parameters:**
-- `chat_id` (required): ID of the chat to send message to
-- `text` (required): Message text to send
-- `reply_to_message_id` (optional): Post number to reply to
-- `quote_text` (optional): Text to quote from the replied message (only used with `reply_to_message_id`)
-
-**Message formatting:**
-Pararam supports Markdown-like text, but does not support Markdown headings (`#`, `##`, `###`).
-Use `**bold**` section titles instead. Use colors as `[#RRGGBB](text)`;
-colored bullet example: `[#2E7D32](●)`. Keep tables simple because colors may not render inside
-table cells. Use `@all`, `@online`, `@admin`, and `@groups` only when the user explicitly asks
-for broad notification, and ask for explicit confirmation before sending such mentions.
-See [docs/PARARAM_FORMATTING.md](docs/PARARAM_FORMATTING.md) for the full syntax.
-
-**Examples:**
-```python
-# Simple message
-send_message(chat_id="123", text="Hello!")
-
-# Reply to a message
-send_message(
-    chat_id="123",
-    text="I agree!",
-    reply_to_message_id="456"
-)
-
-# Reply with quoted text
-send_message(
-    chat_id="123",
-    text="That's a great idea!",
-    reply_to_message_id="456",
-    quote_text="We should implement this feature next week"
-)
-```
-
 ## Installation
 
 ### Quick Install with uvx (Recommended)
@@ -100,22 +11,6 @@ Sign in once in your browser, then start the published MCP server.
 ```bash
 uvx pararam-nexus-mcp login
 uvx pararam-nexus-mcp
-```
-
-For unreleased development snapshots, you can run directly from GitHub:
-
-```bash
-uvx --from git+https://github.com/GaijinEntertainment/pararam-nexus-mcp pararam-nexus-mcp login
-uvx --from git+https://github.com/GaijinEntertainment/pararam-nexus-mcp pararam-nexus-mcp
-```
-
-For local development, clone the repository and install dependencies:
-
-```bash
-git clone https://github.com/GaijinEntertainment/pararam-nexus-mcp.git ~/.mcp/pararam-nexus-mcp
-cd ~/.mcp/pararam-nexus-mcp
-uv sync
-uv run pararam-nexus-mcp login
 ```
 
 ### Docker Installation
@@ -144,16 +39,6 @@ docker run -i --rm --user "$(id -u):$(id -g)" \
 ```
 
 The image is also available as `ghcr.io/gaijinentertainment/pararam-nexus-mcp:latest`.
-
-### Development Installation
-
-For local development:
-
-```bash
-git clone https://github.com/GaijinEntertainment/pararam-nexus-mcp.git
-cd pararam-nexus-mcp
-uv sync --dev
-```
 
 ## Configuration
 
@@ -248,59 +133,105 @@ host path to the OAuth directory.
 - `PARARAM_2FA_KEY` (optional): Your 2FA secret key for TOTP authentication in full mode
 - `PARARAM_ENABLED_TOOLS` (optional): Comma-separated tool names to expose
 
-To expose selected tools, set `PARARAM_ENABLED_TOOLS=search_messages,get_chat_messages`
-in the MCP client's environment. With the variable unset, the server exposes all
-tools. An empty value exposes zero tools. Unknown names cause a startup configuration error.
+### Expose Only Selected Tools
+
+After [browser sign-in](#oauth-mode-default), use `PARARAM_ENABLED_TOOLS` to
+start the server with only message search and chat history.
+
+```bash
+PARARAM_ENABLED_TOOLS=search_messages,get_chat_messages uvx pararam-nexus-mcp
+```
+
+For a client that starts the server, set the variable in the server entry's
+environment and restart the MCP server. See the
+[client and Docker examples](docs/INSTALLATION.md#restricting-the-tool-set).
+
+This setting works with OAuth and password sign-in. Omit it to expose all tools.
+An empty value exposes zero tools. Unknown names cause a startup configuration error.
 
 ## Usage
 
 Start the server after the one-time browser sign-in described above.
 
-### If installed with uvx:
-
 ```bash
 uvx pararam-nexus-mcp
 ```
 
-### If cloned locally:
+## About pararam.io
 
-```bash
-cd ~/.mcp/pararam-nexus-mcp
-uv run pararam-nexus-mcp
-```
+Pararam.io is a communication platform that provides:
 
-### For development:
+- **Messaging**: Create groups and private chats
+- **Team Organization**: Organize people into teams
+- **Communication**: Group and private calls (audio and video)
+- **Cross-platform**: Available on mobile (iOS, Android, Huawei) and web
 
-```bash
-uv run pararam-nexus-mcp
-```
+This MCP server uses the `pararamio-aio` library to provide asynchronous access to pararam.io features through the Model Context Protocol.
+
+## Features
+
+- Asynchronous API client for pararam.io
+- Browser OAuth with persisted sessions and automatic token refresh
+- Optional password sign-in with two-factor authentication (TOTP)
+- Comprehensive chat and message management
+- File attachment handling (upload and download)
+- URL-based message retrieval
+- Conversation thread building
+
+## Available Tools
+
+The tools below cover common operations. Check your MCP client's tool list
+to see which tools your server exposes.
+
+### Message Operations
+- **search_messages**: Search for messages across all chats with advanced search syntax (Boolean operators, wildcards, filters)
+- **get_chat_messages**: Get recent messages from a specific chat
+- **send_message**: Send a message to a chat with optional reply and quote text
+- **get_message_from_url**: Extract and retrieve a message from pararam.io URL
+
+### Chat Operations
+- **search_chats**: Search for chats by name or description
+- **build_conversation_thread**: Build a conversation tree from a root message
+
+### File Operations
+- **upload_file_to_chat**: Upload files to a chat (from path or base64 content)
+- **get_post_attachments**: List all attachments in a post
+- **download_post_attachment**: Download attachments (to disk or as ImageContent)
+  - 1 MiB download limit by default. Override with `PARARAM_MAX_ATTACHMENT_SIZE_MB` (for example, `50` for QA logs).
+  - Supported formats for direct display: images (JPEG, PNG, GIF, WEBP), documents (PDF, DOCX, DOC, TXT, RTF, ODT, HTML, EPUB), spreadsheets (XLSX, XLS, CSV), data (JSON, XML)
+  - Returns ImageContent for supported types (displays natively in Claude Desktop/Code)
+  - For unsupported types, requires output_path to save to disk
+  - Saves to disk when output path is provided
+
+### User Operations
+- **search_users**: Search for users by name or unique name
+- **get_user_info**: Get detailed information about a specific user
+- **get_user_team_status**: Get user's status in teams (member, admin, guest)
+
+## Tool Details
+
+### send_message
+
+Send a message to a chat with optional reply and quote functionality.
+
+**Parameters:**
+- `chat_id` (required): ID of the chat to send message to
+- `text` (required): Message text to send
+- `reply_to_message_id` (optional): Post number to reply to
+- `quote_text` (optional): Text to quote from the replied message (only used with `reply_to_message_id`)
+
+**Message formatting:**
+Pararam supports Markdown-like text, but does not support Markdown headings (`#`, `##`, `###`).
+Use `**bold**` section titles instead. Use colors as `[#RRGGBB](text)`;
+colored bullet example: `[#2E7D32](●)`. Keep tables simple because colors may not render inside
+table cells. Use `@all`, `@online`, `@admin`, and `@groups` only when the user explicitly asks
+for broad notification, and ask for explicit confirmation before sending such mentions.
+See [docs/PARARAM_FORMATTING.md](docs/PARARAM_FORMATTING.md) for the full syntax.
 
 ## Development
 
-Install pre-commit hooks:
-
-```bash
-uv run pre-commit install
-```
-
-Run linting and formatting:
-
-```bash
-uv run ruff check --fix src/
-uv run ruff format src/
-```
-
-Run type checking:
-
-```bash
-uv run mypy src/pararam_nexus_mcp
-```
-
-Run tests:
-
-```bash
-uv run pytest
-```
+See the [Development Guide](docs/DEVELOPMENT.md) for running from source,
+testing changes, and debugging tools with MCP Inspector.
 
 ## Dependencies
 

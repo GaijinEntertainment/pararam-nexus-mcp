@@ -75,6 +75,9 @@ Complete the browser sign-in first, then configure the stdio server.
 }
 ```
 
+To limit the tools available in Claude Desktop, add the
+[`env` setting for a restricted tool set](#restricting-the-tool-set).
+
 ### 3. Restart Claude Desktop
 
 Close and reopen Claude Desktop for the changes to take effect.
@@ -100,16 +103,41 @@ All configuration is done through environment variables:
 | `PARARAM_LOGIN` | Full mode | - | Your pararam.io email/username |
 | `PARARAM_PASSWORD` | Full mode | - | Your pararam.io password |
 | `PARARAM_2FA_KEY` | No | - | TOTP secret key for 2FA in full mode |
-| `PARARAM_ENABLED_TOOLS` | No | All tools | Comma-separated tool names such as `get_chat,get_chat_messages` |
+| `PARARAM_ENABLED_TOOLS` | No | All tools | Comma-separated tool names such as `search_messages,get_chat_messages` |
 | `DEBUG` | No | Unset | A non-empty value such as `true` enables debug logging |
 
 Existing password configurations need `PARARAM_AUTH_MODE=full`. To migrate a
 service-token configuration to OAuth, remove the old `PARARAM_AUTH_MODE=limited`
 and `PARARAM_USER_TOKEN` settings, then run `uvx pararam-nexus-mcp login`.
 
-In both modes, `PARARAM_ENABLED_TOOLS=get_chat,get_chat_messages` exposes only
-those two tools. An empty value exposes zero tools. An unknown name causes a
-startup configuration error.
+### Restricting the Tool Set
+
+After [browser sign-in](#2-sign-in-with-oauth), add `PARARAM_ENABLED_TOOLS` to
+the environment of the `pararam-nexus` server. In Claude Desktop or Cursor, use
+the `env` object in the server entry.
+
+```json
+{
+  "mcpServers": {
+    "pararam-nexus": {
+      "command": "uvx",
+      "args": ["pararam-nexus-mcp"],
+      "env": {
+        "PARARAM_ENABLED_TOOLS": "search_messages,get_chat_messages"
+      }
+    }
+  }
+}
+```
+
+Restart the MCP server. It exposes `search_messages` and
+`get_chat_messages`. For Docker, pass
+`-e PARARAM_ENABLED_TOOLS=search_messages,get_chat_messages` before the image
+name in the [`docker run` command](../README.md#docker-installation).
+
+The variable accepts a comma-separated list of tool names and works in both
+authentication modes. Omit it to expose all tools or set it to `""` to expose
+zero tools. An unknown name causes a startup configuration error.
 
 ### OAuth Session Storage
 
@@ -154,82 +182,8 @@ don't need to manage it.
 
 ## Development Setup
 
-If you want to contribute or develop the project:
-
-### 1. Clone the Repository
-
-```bash
-git clone <repository-url>
-cd pararam-nexus-mcp
-uv sync --dev
-```
-
-This will:
-- Create a virtual environment
-- Install all required dependencies
-- Install development dependencies (linters, type checkers, test tools)
-
-### 2. Configure Local Environment
-
-For OAuth, run `uv run pararam-nexus-mcp login`. For password sign-in, copy the
-example configuration and set `PARARAM_AUTH_MODE=full` along with your credentials.
-
-```bash
-cp .env.example .env
-```
-
-### 3. Install Pre-commit Hooks
-
-```bash
-uv run pre-commit install
-```
-
-This will automatically run linters and formatters before each commit.
-
-### 4. Run Tests
-
-```bash
-# Run all tests
-uv run pytest
-
-# Run with coverage
-uv run pytest --cov=src/pararam_nexus_mcp --cov-report=html
-
-# View coverage report
-open htmlcov/index.html
-```
-
-### 5. Run Linters
-
-```bash
-# Check code style
-uv run ruff check src/
-
-# Format code
-uv run ruff format src/
-
-# Type checking
-uv run mypy src/pararam_nexus_mcp
-```
-
-### 6. Debug Mode
-
-Enable debug mode for detailed logging:
-
-```bash
-# Via environment variable
-DEBUG=true uv run pararam-nexus-mcp
-
-# Or in .env file
-echo "DEBUG=true" >> .env
-uv run --env-file .env pararam-nexus-mcp
-```
-
-In debug mode, you'll see:
-- Detailed HTTP requests and responses
-- Authentication flow details
-- Full error tracebacks
-- API call details
+See the [Development Guide](DEVELOPMENT.md#development-setup) to run from
+source. It also covers [tests](DEVELOPMENT.md#testing) and [debugging](DEVELOPMENT.md#debugging).
 
 ## Troubleshooting
 
