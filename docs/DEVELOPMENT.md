@@ -40,8 +40,9 @@ This will automatically run linters and formatters on every commit.
 
 3. **Configure environment:**
 
-Run `uv run pararam-nexus-mcp login` for the default OAuth mode. To use password
-authentication, copy `.env.example` to `.env` and set the following values.
+In default OAuth mode, call `oauth_login` from an MCP client or run
+`uv run pararam-nexus-mcp login`. To use password authentication, copy
+`.env.example` to `.env` and set the following values.
 
 ```env
 PARARAM_AUTH_MODE=full
@@ -53,7 +54,7 @@ PARARAM_2FA_KEY=your_2fa_key  # Optional
 
 ### Run the Development Server
 
-After signing in with OAuth, start the server from the checkout.
+Start the server from the checkout.
 
 ```bash
 uv run pararam-nexus-mcp

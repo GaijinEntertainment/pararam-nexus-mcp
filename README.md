@@ -6,12 +6,15 @@ A Model Context Protocol (MCP) server for interacting with [pararam.io](https://
 
 ### Quick Install with uvx (Recommended)
 
-Sign in once in your browser, then start the published MCP server.
+Configure your [MCP client](#mcp-client-configuration) to start the server with
+this command.
 
 ```bash
-uvx pararam-nexus-mcp login
 uvx pararam-nexus-mcp
 ```
+
+Ask the agent to sign in to Pararam using `oauth_login`, then approve access in
+your browser.
 
 ### Docker Installation
 
@@ -46,14 +49,21 @@ The server supports OAuth and password-based sign-in.
 
 ### OAuth mode (default)
 
-Run `pararam-nexus-mcp login` and authorize access in the browser. The tool saves
-the OAuth session in your OS's per-user data directory and updates the saved
-tokens as they rotate.
+The `oauth_login` tool opens a browser on the machine running the MCP server
+and waits for you to approve access. Once the tool reports success, you can
+use the other Pararam tools in the same session. Use `oauth_login` again if
+Pararam asks you to sign in again.
+
+For servers without access to your browser, such as a typical Docker setup,
+or when `oauth_login` is outside your tool allow-list, sign in from a terminal
+on the machine with the browser.
 
 ```sh
 uvx pararam-nexus-mcp login
-uvx pararam-nexus-mcp
 ```
+
+The server saves the OAuth session in your OS's per-user data directory and
+updates the saved tokens as they rotate.
 
 For a separate session database, set `PARARAM_OAUTH_FILE` to the same absolute
 path for `login` and the MCP server. The server needs write access to the
@@ -74,7 +84,7 @@ PARARAM_2FA_KEY=your_2fa_key  # optional
 
 ### Claude Code (CLI)
 
-Sign in with `uvx pararam-nexus-mcp login`, then add the server:
+Add the server to Claude Code.
 
 ```bash
 claude mcp add pararam-nexus -- uvx pararam-nexus-mcp
@@ -82,10 +92,9 @@ claude mcp add pararam-nexus -- uvx pararam-nexus-mcp
 
 ### Claude Desktop
 
-1. Run `uvx pararam-nexus-mcp login`.
-2. Open Claude Desktop preferences and navigate to the MCP section.
-3. Click Edit to open `claude_desktop_config.json`.
-4. Add the server configuration.
+1. Open Claude Desktop preferences and navigate to the MCP section.
+2. Click Edit to open `claude_desktop_config.json`.
+3. Add the server configuration.
 
 ```json
 {
@@ -100,7 +109,7 @@ claude mcp add pararam-nexus -- uvx pararam-nexus-mcp
 
 ### Cursor IDE
 
-Run `uvx pararam-nexus-mcp login` and add the server to `.cursor/mcp.json`.
+Add the server to `.cursor/mcp.json`.
 
 ```json
 {
@@ -115,10 +124,8 @@ Run `uvx pararam-nexus-mcp login` and add the server to `.cursor/mcp.json`.
 
 ### Other MCP-Compatible Clients
 
-For any client that supports stdio, including the harnesses in Paseo, run
-`uvx pararam-nexus-mcp login` once. Configure `uvx` as the command and
-`pararam-nexus-mcp` as its argument. Use the same user account for sign-in and
-for running the MCP server so it can find the saved grant.
+For any client that supports stdio, including the harnesses in Paseo, configure
+`uvx` as the command and `pararam-nexus-mcp` as its argument.
 
 For containers, configure the [Docker launch command](#docker-installation) as
 the stdio command. In JSON, pass `docker` as `command` and its arguments as an array.
@@ -135,8 +142,8 @@ host path to the OAuth directory.
 
 ### Expose Only Selected Tools
 
-After [browser sign-in](#oauth-mode-default), use `PARARAM_ENABLED_TOOLS` to
-start the server with only message search and chat history.
+Use `PARARAM_ENABLED_TOOLS` to start the server with only message search and
+chat history.
 
 ```bash
 PARARAM_ENABLED_TOOLS=search_messages,get_chat_messages uvx pararam-nexus-mcp
@@ -148,14 +155,13 @@ environment and restart the MCP server. See the
 
 This setting works with OAuth and password sign-in. Omit it to expose all tools.
 An empty value exposes zero tools. Unknown names cause a startup configuration error.
+In OAuth mode, include `oauth_login` in the list if you want to sign in from
+your MCP client. You can also use [terminal sign-in](#oauth-mode-default).
 
 ## Usage
 
-Start the server after the one-time browser sign-in described above.
-
-```bash
-uvx pararam-nexus-mcp
-```
+After [signing in](#oauth-mode-default), ask your MCP client to search your
+Pararam chats or messages.
 
 ## About pararam.io
 
@@ -182,6 +188,10 @@ This MCP server uses the `pararamio-aio` library to provide asynchronous access 
 
 The tools below cover common operations. Check your MCP client's tool list
 to see which tools your server exposes.
+
+### Authentication
+
+- **oauth_login**: Open the browser and sign in to Pararam in OAuth mode.
 
 ### Message Operations
 - **search_messages**: Search for messages across all chats with advanced search syntax (Boolean operators, wildcards, filters)

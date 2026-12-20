@@ -16,7 +16,7 @@ from pararamio_aio import (
 )
 
 _STORAGE_BUSY = 'The Pararam OAuth session is busy. Retry shortly.'
-_MISSING_GRANT = 'Run pararam-nexus-mcp login to save a Pararam OAuth session'
+_MISSING_GRANT = 'Call oauth_login or run pararam-nexus-mcp login to sign in to Pararam'
 
 
 def _connect(path: Path) -> sqlite3.Connection:
@@ -138,7 +138,7 @@ class StoredOAuthSession(OAuthSession):
                 self._stored_tokens = current
             except TokenRefreshError as exc:
                 raise TokenRefreshError(
-                    f'{exc!s} Run pararam-nexus-mcp login again.', cookies_valid=exc.cookies_valid
+                    f'{exc!s} Call oauth_login or run pararam-nexus-mcp login again.', cookies_valid=exc.cookies_valid
                 ) from exc
             except (OSError, sqlite3.Error) as exc:
                 if _is_storage_busy(exc):

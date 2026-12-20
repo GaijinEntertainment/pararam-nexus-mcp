@@ -18,10 +18,23 @@ All tools (except `download_post_attachment` when returning images) return a sta
 ## Table of Contents
 
 - [Response Format](#response-format)
+- [Authentication](#authentication)
 - [Message Operations](#message-operations)
 - [Chat Operations](#chat-operations)
 - [File Operations](#file-operations)
 - [User Operations](#user-operations)
+
+## Authentication
+
+### oauth_login
+
+Available in OAuth mode. Takes no parameters. Opens the default browser on
+the MCP server host and waits for you to approve access. On success it saves
+the grant to the server's OAuth database and returns a `ToolResponse` with
+`payload: null`. Then you can call other Pararam tools in the same session.
+
+If the approval window expires or your MCP client times out, call `oauth_login`
+again. See [OAuth setup](INSTALLATION.md#3-sign-in-with-oauth) for terminal sign-in.
 
 ## Message Operations
 

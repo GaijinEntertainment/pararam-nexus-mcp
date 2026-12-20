@@ -22,27 +22,34 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-### 2. Sign in with OAuth
+### 2. Start the server
 
-Authorize the server in your browser. The server saves the grant in your per-user
-data directory.
-
-```bash
-uvx pararam-nexus-mcp login
-```
-
-For a custom database, set `PARARAM_OAUTH_FILE` to the same absolute path for both
-commands. The database and its directory must be writable for token refresh.
-
-### 3. Verify Package Startup
-
-After browser sign-in, verify `uvx` can install and start the server.
+Configure your MCP client with `uvx` as the command and `pararam-nexus-mcp` as
+its argument. You can run the same command in a terminal to verify startup.
 
 ```bash
 uvx pararam-nexus-mcp
 ```
 
-Press Ctrl-C to stop the server.
+Press Ctrl-C to stop the server if you started it in a terminal.
+
+### 3. Sign in with OAuth
+
+Ask your agent to call `oauth_login` and approve access in the browser on the
+machine running the MCP server. You can start using Pararam tools as soon as
+the call succeeds.
+
+If the server cannot open a browser, or you excluded `oauth_login` from your
+tool list, sign in from a terminal on the browser host.
+
+```bash
+uvx pararam-nexus-mcp login
+```
+
+The server saves the grant in your per-user data directory. When using terminal
+sign-in with a custom database, set `PARARAM_OAUTH_FILE` to the same absolute
+path for both commands. The database and its directory must be writable for
+token refresh.
 
 For container-based clients, follow the [Docker OAuth setup](../README.md#docker-installation).
 
@@ -61,8 +68,6 @@ The configuration file is located at:
 ### 2. Add MCP Server Configuration
 
 Edit the configuration file and add the Pararam Nexus MCP server:
-
-Complete the browser sign-in first, then configure the stdio server.
 
 ```json
 {
@@ -84,7 +89,7 @@ Close and reopen Claude Desktop for the changes to take effect.
 
 ### 4. Verify Integration
 
-In Claude Desktop, you should now be able to use Pararam Nexus MCP tools. Try asking:
+In Claude Desktop, [sign in to Pararam](#3-sign-in-with-oauth), then try asking:
 
 > "Search for messages containing 'bug' in pararam"
 
@@ -108,13 +113,12 @@ All configuration is done through environment variables:
 
 Existing password configurations need `PARARAM_AUTH_MODE=full`. To migrate a
 service-token configuration to OAuth, remove the old `PARARAM_AUTH_MODE=limited`
-and `PARARAM_USER_TOKEN` settings, then run `uvx pararam-nexus-mcp login`.
+and `PARARAM_USER_TOKEN` settings, then [sign in with OAuth](#3-sign-in-with-oauth).
 
 ### Restricting the Tool Set
 
-After [browser sign-in](#2-sign-in-with-oauth), add `PARARAM_ENABLED_TOOLS` to
-the environment of the `pararam-nexus` server. In Claude Desktop or Cursor, use
-the `env` object in the server entry.
+Add `PARARAM_ENABLED_TOOLS` to the environment of the `pararam-nexus` server.
+In Claude Desktop or Cursor, use the `env` object in the server entry.
 
 ```json
 {
@@ -138,6 +142,8 @@ name in the [`docker run` command](../README.md#docker-installation).
 The variable accepts a comma-separated list of tool names and works in both
 authentication modes. Omit it to expose all tools or set it to `""` to expose
 zero tools. An unknown name causes a startup configuration error.
+In OAuth mode, include `oauth_login` to let the agent start browser sign-in.
+Use [terminal sign-in](#3-sign-in-with-oauth) with the example above.
 
 ### OAuth Session Storage
 
@@ -189,7 +195,8 @@ source. It also covers [tests](DEVELOPMENT.md#testing) and [debugging](DEVELOPME
 
 ### OAuth Sign-In Fails
 
-1. Run `uvx pararam-nexus-mcp login` as the same user who runs the MCP client.
+1. If `oauth_login` cannot open a browser, run `uvx pararam-nexus-mcp login`
+   as the same user who runs the MCP client, on a machine with a browser.
 2. With a custom `PARARAM_OAUTH_FILE`, use the same path for sign-in and for the
    client. Ensure the database and its directory are writable.
 3. If the grant expires or is rejected, sign in again. For a corrupt database,
@@ -211,11 +218,10 @@ source. It also covers [tests](DEVELOPMENT.md#testing) and [debugging](DEVELOPME
 
 **Solutions:**
 1. Verify `claude_desktop_config.json` uses `"command": "uvx"` and `"args": ["pararam-nexus-mcp"]`
-2. Confirm browser sign-in finished on the same user account as Claude Desktop
-3. Check Claude Desktop logs for errors:
+2. Check Claude Desktop logs for errors:
    - macOS: `~/Library/Logs/Claude/mcp*.log`
    - Windows: `%APPDATA%\Claude\logs\mcp*.log`
-4. Restart Claude Desktop after config changes
+3. Restart Claude Desktop after config changes
 
 ### Connection Errors
 

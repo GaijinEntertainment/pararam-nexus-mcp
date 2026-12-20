@@ -15,6 +15,8 @@ from pararamio_aio import OAuthSession, PararamioAuthenticationError, PararamioR
 
 from pararam_nexus_mcp.config import config
 from pararam_nexus_mcp.formatting import PARARAM_FORMATTING_GUIDE, PARARAM_FORMATTING_REFERENCE
+from pararam_nexus_mcp.helpers import error_response, success_response
+from pararam_nexus_mcp.models import ToolResponse
 from pararam_nexus_mcp.oauth import save_oauth_tokens
 from pararam_nexus_mcp.tools.chats import register_chat_tools
 from pararam_nexus_mcp.tools.posts import register_post_tools
@@ -53,6 +55,39 @@ async def _prune_tools(server: FastMCP[None], enabled_tools: frozenset[str]) -> 
         server.local_provider.remove_tool(name)
 
 
+def _register_oauth_tool(server: FastMCP[None]) -> None:
+    login_lock = asyncio.Lock()
+
+    @server.tool()
+    async def oauth_login() -> ToolResponse[None]:
+        """Open the browser on the MCP server host and wait for Pararam consent.
+
+        Call when the user asks to sign in or reconnect. The new grant replaces
+        any saved grant and can be used by other tools without restarting.
+
+        Returns:
+            The sign-in result. Tokens are stored locally.
+        """
+        if login_lock.locked():
+            return error_response('Pararam OAuth sign-in is in progress', 'Finish the existing browser sign-in.')
+
+        async with login_lock:
+            try:
+                session = await OAuthSession.login_async()
+            except (OSError, PararamioAuthenticationError) as exc:
+                return error_response('Pararam OAuth sign-in failed', str(exc))
+
+            try:
+                await asyncio.to_thread(save_oauth_tokens, config.pararam_oauth_file, session.tokens)
+            except OSError, sqlite3.Error, PararamioRequestError:
+                return error_response(
+                    'Could not save the Pararam OAuth session',
+                    'Check PARARAM_OAUTH_FILE and its permissions, then try again.',
+                )
+
+        return success_response('Pararam OAuth session saved. You can now use the other Pararam tools.', None)
+
+
 def _login() -> None:
     try:
         session = OAuthSession.login()
@@ -83,7 +118,7 @@ def main() -> None:
 
     try:
         # Validate configuration
-        config.validate_credentials()
+        config.validate_credentials(allow_missing_oauth=True)
         mode = config.mode
         enabled_tools = config.enabled_tools
 
@@ -97,6 +132,8 @@ def main() -> None:
         register_post_tools(mcp)
         register_chat_tools(mcp)
         register_user_tools(mcp)
+        if mode == 'oauth':
+            _register_oauth_tool(mcp)
 
         if enabled_tools is not None:
             asyncio.run(_prune_tools(mcp, enabled_tools))
@@ -108,16 +145,7 @@ def main() -> None:
                 ', '.join(sorted(enabled_tools)),
             )
         else:
-            logger.info(
-                'Starting %s (%s mode): '
-                'Posts: search_messages, get_chat_messages, send_message, '
-                'build_conversation_thread, upload_file_to_chat, get_message_from_url, '
-                'get_post_attachments, download_post_attachment | '
-                'Chats: search_chats | '
-                'Users: search_users, get_user_info, get_user_team_status',
-                config.mcp_server_name,
-                mode,
-            )
+            logger.info('Starting %s (%s mode)', config.mcp_server_name, mode)
 
         # Run the server - this blocks until interrupted
         mcp.run()
