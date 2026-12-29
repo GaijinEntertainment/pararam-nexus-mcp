@@ -1178,7 +1178,7 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.2.10,<5" },
     { name = "httpx", specifier = ">=0.24.0" },
     { name = "mcp", specifier = ">=2.4.0,<3" },
-    { name = "pararamio-aio", specifier = ">=3.0.38" },
+    { name = "pararamio-aio", specifier = ">=3.0.39" },
     { name = "platformdirs", specifier = ">=4.0.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pydantic-settings", specifier = ">=2.0.0" },
@@ -1186,14 +1186,14 @@ requires-dist = [
 
 [[package]]
 name = "pararamio-aio"
-version = "3.0.38"
+version = "3.0.39"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3d/92/1de38339968576ddc37f886c941312f072e4ba23be10f467f63409070d2b/pararamio_aio-3.0.38.tar.gz", hash = "sha256:bb3acb78d7bac0c18e33f2f3618617ff0c35fb96c998e0075b61a6dfec012fba", size = 126625, upload-time = "2026-12-19T09:38:11.664Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/61/a5/9ab5da54d45b349acf40574c09d8f01fc66eb6adb31ac804c76596892ffa/pararamio_aio-3.0.39.tar.gz", hash = "sha256:e490b4aa5ceb2eeefab34519fd3b9b152a355d9d9f76271a5d82ccf92b3ce7ab", size = 126647, upload-time = "2026-12-29T17:09:14.297Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d9/3b/61ffe427fe58d99d0be9b415e90dbe5f9302fde3b53402e38c9899b33f3a/pararamio_aio-3.0.38-py3-none-any.whl", hash = "sha256:a0a12a88d23f7d238b9472b8281af7c6acd463eaf7f8fb546872b65206f2b97c", size = 178840, upload-time = "2026-12-19T09:38:10.675Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/d1/77c3215f503a0e398ccff35efe9e12e54e0d7a3a682e2473e1460cc3c003/pararamio_aio-3.0.39-py3-none-any.whl", hash = "sha256:90444ff7452ef16821b6486d6405b50d0ede49a8e8e7a73f6ade6c8cfe1c582e", size = 178852, upload-time = "2026-12-29T17:09:13.093Z" },
 ]
 
 [[package]]

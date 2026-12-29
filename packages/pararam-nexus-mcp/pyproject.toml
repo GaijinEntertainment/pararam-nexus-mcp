@@ -24,7 +24,7 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "fastmcp>=4.2.10,<5",
     "mcp>=2.4.0,<3",
-    "pararamio-aio>=3.0.38",
+    "pararamio-aio>=3.0.39",
     "platformdirs>=4.0.0",
 ]
 
